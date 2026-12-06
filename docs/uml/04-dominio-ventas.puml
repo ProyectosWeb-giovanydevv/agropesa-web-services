@@ -1,0 +1,71 @@
+@startuml dominio-ventas
+title AgroPesa - Modelo de dominio: Ventas y fábrica
+skinparam shadowing false
+hide empty members
+
+package sales.domain <<Rectangle>> {
+  class Sale <<AggregateRoot>> {
+    id : UUID
+    companyId : UUID
+    number : long
+    customerId : UUID
+    destination : DestinationType
+    productId : UUID
+    dateTime : LocalDateTime
+    price : PricePerKg
+    kilograms : Kilograms
+    notes : String
+    status : RecordStatus
+    + {static} register(...) : Sale
+    + {static} restore(...) : Sale
+    + correct(...)
+    + cancel(reason, now)
+    + totalAmount() : Money
+    + lotKilograms() : Kilograms
+    + shrinkageKilograms() : BigDecimal
+    + shrinkagePercentage() : BigDecimal
+    + averageDaysInStock() : BigDecimal
+    + daysSinceFirstPickup() : long
+  }
+  enum DestinationType {
+    BUYER
+    FACTORY
+  }
+  class SoldGrade <<ValueObject>> {
+    id : UUID
+    name : String
+    factoryDestination : boolean
+  }
+  class SaleWeighing <<ValueObject>> {
+    number : int
+    kilograms : Kilograms
+    containerCount : int
+    containerType : ContainerType
+  }
+  class SettledLot <<ValueObject>> {
+    purchaseLineId : UUID
+    purchaseId : UUID
+    purchaseNumber : long
+    purchaseDate : LocalDateTime
+    kilograms : Kilograms
+  }
+  interface SaleRepository <<Repository>>
+}
+
+Sale --> DestinationType
+Sale --> "1" SoldGrade
+Sale "1" *-- "0..*" SaleWeighing : weighings (opcional)
+Sale "1" *-- "0..*" SettledLot : lotes (solo FACTORY)
+SaleRepository ..> Sale
+
+note right of SettledLot
+  Referencia a una PurchaseLine de pasa
+  (contexto compras) traducida por la ACL.
+end note
+note bottom of Sale
+  Merma = lotKilograms - kilos vendidos
+  Merma % = merma / lotKilograms * 100
+  Reglas: GRADE_FACTORY_ONLY, LOTS_REQUIRED,
+  un lote se liquida una sola vez.
+end note
+@enduml

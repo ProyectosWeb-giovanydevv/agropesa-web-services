@@ -1,0 +1,102 @@
+@startuml dominio-compras
+title AgroPesa - Modelo de dominio: Compras
+skinparam shadowing false
+hide empty members
+
+package shared <<Rectangle>> {
+  class Kilograms <<ValueObject>> {
+    value : BigDecimal
+    + plus(Kilograms) : Kilograms
+  }
+  class Money <<ValueObject>> {
+    amount : BigDecimal
+    + plus(Money) : Money
+  }
+  class PricePerKg <<ValueObject>> {
+    value : BigDecimal
+    + times(Kilograms) : Money
+  }
+  enum ContainerType {
+    BOX
+    CRATE
+  }
+  enum RecordStatus {
+    REGISTERED
+    CANCELLED
+  }
+}
+
+package purchases.domain <<Rectangle>> {
+  class Purchase <<AggregateRoot>> {
+    id : UUID
+    companyId : UUID
+    number : long
+    supplierId : UUID
+    productId : UUID
+    dateTime : LocalDateTime
+    notes : String
+    status : RecordStatus
+    cancelledAt : LocalDateTime
+    cancellationReason : String
+    + {static} register(...) : Purchase
+    + {static} restore(...) : Purchase
+    + correct(supplierId, lines, notes, settledLots)
+    + cancel(reason, now, settledLots)
+    + totalKilograms() : Kilograms
+    + kilograms(ContainerType) : Kilograms
+    + totalAmount() : Money
+    + weighingCount() : int
+  }
+  class PurchaseLine <<Entity>> {
+    id : UUID
+    + PurchaseLine(id, grade, price, weighings)
+    + kilograms() : Kilograms
+    + kilograms(ContainerType) : Kilograms
+    + containers(ContainerType) : int
+    + subtotal() : Money
+  }
+  class Weighing <<ValueObject>> {
+    number : int
+    kilograms : Kilograms
+    containerCount : int
+    containerType : ContainerType
+  }
+  class GradeRef <<ValueObject>> {
+    id : UUID
+    name : String
+    factoryDestination : boolean
+  }
+  interface PurchaseRepository <<Repository>> {
+    + save(Purchase) : Purchase
+    + byId(companyId, id) : Optional<Purchase>
+    + nextNumber(companyId) : long
+    + search(companyId, Filter) : List<Purchase>
+    + kilogramsByGrade(companyId) : Map<UUID, BigDecimal>
+  }
+  interface SettledLots <<Port>> {
+    + settledAmong(companyId, lineIds) : Set<UUID>
+  }
+}
+
+Purchase "1" *-- "1..*" PurchaseLine : lines
+PurchaseLine "1" *-- "1..*" Weighing : weighings
+PurchaseLine --> "1" GradeRef
+PurchaseLine --> "1" PricePerKg
+Weighing --> Kilograms
+Weighing --> ContainerType
+Purchase --> RecordStatus
+PurchaseRepository ..> Purchase
+
+note right of PurchaseLine
+  Una línea por calidad (Primera, Pasa...).
+  Si la calidad tiene factoryDestination = true,
+  la línea es un LOTE de pasa para fábrica.
+end note
+note bottom of Purchase
+  Reglas:
+  - al menos una línea con pesas
+  - kilos > 0 y envases >= 1 en cada pesa
+  - no se corrige ni anula si algún lote
+    ya se vendió a fábrica (LOT_ALREADY_SOLD)
+end note
+@enduml

@@ -1,0 +1,208 @@
+@startuml modelo-datos
+title AgroPesa - Modelo de datos (tablas generadas por Hibernate)
+skinparam shadowing false
+skinparam linetype ortho
+hide circle
+
+entity company {
+  * id : uuid <<PK>>
+  --
+  address : varchar(200)
+  * created_at : timestamp
+  * name : varchar(150)
+  phone : varchar(30)
+  * profile_complete : boolean
+  ruc : varchar(11) <<UK>>
+  * version : bigint
+}
+
+entity company_logo {
+  * company_id : uuid <<PK, FK>>
+  --
+  * content : bytea
+  * content_type : varchar(40)
+}
+
+entity account {
+  * id : uuid <<PK>>
+  --
+  * company_id : uuid <<FK>>
+  * created_at : timestamp
+  * email : varchar(160) <<UK>>
+  google_subject : varchar(64) <<UK>>
+  last_login_at : timestamp
+  * name : varchar(120)
+  password_hash : varchar(100)
+  * version : bigint
+}
+
+entity product {
+  * id : uuid <<PK>>
+  --
+  * active : boolean
+  * company_id : uuid <<FK>>
+  * created_at : timestamp
+  * name : varchar(80)
+  * version : bigint
+}
+
+entity grade {
+  * id : uuid <<PK>>
+  --
+  * active : boolean
+  * company_id : uuid <<FK>>
+  * factory_destination : boolean
+  * name : varchar(60)
+  * product_id : uuid <<FK>>
+  * sort_order : int
+  * version : bigint
+}
+
+entity purchase_price {
+  * id : uuid <<PK>>
+  --
+  * company_id : uuid <<FK>>
+  * effective_from : date
+  * grade_id : uuid <<FK>>
+  note : varchar(200)
+  * price_per_kg : numeric(12,4)
+  * recorded_at : timestamp
+}
+
+entity partner {
+  * id : uuid <<PK>>
+  --
+  * active : boolean
+  address : varchar(200)
+  * company_id : uuid <<FK>>
+  * created_at : timestamp
+  deactivated_at : timestamp
+  document : varchar(12)
+  * name : varchar(120)
+  notes : varchar(500)
+  phone : varchar(30)
+  * type : varchar(20)
+  * version : bigint
+}
+
+entity purchase {
+  * id : uuid <<PK>>
+  --
+  cancellation_reason : varchar(200)
+  cancelled_at : timestamp
+  * company_id : uuid <<FK, UK>>
+  notes : varchar(500)
+  * number : bigint <<UK>>
+  * product_id : uuid <<FK>>
+  * purchased_at : timestamp
+  * status : varchar(20)
+  * supplier_id : uuid <<FK>>
+  * total_amount : numeric(14,2)
+  * total_kilograms : numeric(14,2)
+  * version : bigint
+}
+
+entity purchase_line {
+  * id : uuid <<PK>>
+  --
+  * factory_destination : boolean
+  * grade_id : uuid <<FK>>
+  * grade_name : varchar(60)
+  * kilograms : numeric(14,2)
+  * position : int
+  * price_per_kg : numeric(12,4)
+  * subtotal : numeric(14,2)
+  * purchase_id : uuid <<FK>>
+}
+
+entity purchase_weighing {
+  * id : uuid <<PK>>
+  --
+  * container_count : int
+  * container_type : varchar(10)
+  * kilograms : numeric(12,2)
+  * number : int
+  * line_id : uuid <<FK>>
+}
+
+entity sale {
+  * id : uuid <<PK>>
+  --
+  cancellation_reason : varchar(200)
+  cancelled_at : timestamp
+  * company_id : uuid <<FK, UK>>
+  * customer_id : uuid <<FK>>
+  * destination : varchar(20)
+  * factory_destination : boolean
+  * grade_id : uuid <<FK>>
+  * grade_name : varchar(60)
+  * kilograms : numeric(14,2)
+  * lot_kilograms : numeric(14,2)
+  notes : varchar(500)
+  * number : bigint <<UK>>
+  * price_per_kg : numeric(12,4)
+  * product_id : uuid <<FK>>
+  * shrinkage_kilograms : numeric(14,2)
+  * sold_at : timestamp
+  * status : varchar(20)
+  * total_amount : numeric(14,2)
+  * version : bigint
+}
+
+entity sale_weighing {
+  * id : uuid <<PK>>
+  --
+  * container_count : int
+  * container_type : varchar(10)
+  * kilograms : numeric(12,2)
+  * number : int
+  * sale_id : uuid <<FK>>
+}
+
+entity sale_lot {
+  * id : uuid <<PK>>
+  --
+  * kilograms : numeric(14,2)
+  * purchase_date : timestamp
+  * purchase_id : uuid <<FK>>
+  * purchase_line_id : uuid <<FK>>
+  * purchase_number : bigint
+  * sale_id : uuid <<FK>>
+}
+
+entity manual_shrinkage {
+  * id : uuid <<PK>>
+  --
+  * company_id : uuid <<FK>>
+  * grade_id : uuid <<FK>>
+  * grade_name : varchar(60)
+  * kilograms : numeric(14,2)
+  * reason : varchar(200)
+  * recorded_at : timestamp
+  * status : varchar(20)
+  * version : bigint
+}
+
+company ||--o| company_logo
+company ||--|{ account
+company ||--o{ product
+product ||--o{ grade
+grade ||--o{ purchase_price
+company ||--o{ partner
+partner ||--o{ purchase : proveedor
+purchase ||--|{ purchase_line
+purchase_line ||--|{ purchase_weighing
+grade ||--o{ purchase_line
+partner ||--o{ sale : comprador / fábrica
+grade ||--o{ sale
+sale ||--o{ sale_weighing
+sale ||--o{ sale_lot
+purchase_line ||--o| sale_lot : lote de pasa
+grade ||--o{ manual_shrinkage
+
+note as N
+  Todas las tablas de negocio tienen company_id (multiempresa).
+  Kilos y montos numeric(14,2); precio por kg numeric(12,4).
+  Las restricciones únicas se declaran en las entidades JPA (@Table).
+end note
+@enduml

@@ -1,0 +1,48 @@
+@startuml secuencia-login-google
+title AgroPesa - Inicio de sesión con Google
+skinparam shadowing false
+autonumber
+
+actor Administrador as adm
+participant "SPA Angular" as spa
+participant "Google Identity\nServices" as gis
+participant AuthController as ctrl
+participant AuthenticationService as svc
+participant "GoogleIdentityAcl" as acl
+participant "Google JWKS\n(googleapis.com)" as jwks
+participant AccountRepository as repo
+participant TokenIssuer as tok
+
+adm -> spa : "Continuar con Google"
+spa -> gis : solicita ID token
+gis --> spa : credential (ID token JWT)
+spa -> ctrl : POST /api/v1/auth/google {idToken}
+ctrl -> svc : loginWithGoogle(idToken)
+alt GOOGLE_CLIENT_ID vacío (isConfigured() = false)
+  svc --> spa : 503 GOOGLE_NOT_CONFIGURED
+end
+svc -> acl : verify(idToken)
+acl -> jwks : claves públicas (cacheadas)
+acl -> acl : valida firma, emisor y audiencia
+acl --> svc : ExternalIdentity(subject, email, name, emailVerified)
+svc -> repo : findByGoogleSubject(subject)
+alt ya vinculada
+  svc -> svc : account.recordLogin(now)
+else email no verificado
+  svc --> spa : 401 credenciales inválidas
+else existe una cuenta con ese email
+  svc -> repo : findByEmail(email)
+  svc -> svc : account.linkGoogle(subject)
+else cuenta nueva
+  svc -> svc : Company.provisional + Account.withGoogle\n(publica CompanyRegistered)
+end
+svc -> tok : issue(accountId, companyId, email)
+tok --> svc : IssuedToken (JWT HS256, 12 h, claim companyId)
+svc --> ctrl : SessionDto
+ctrl --> spa : 200 {token, user, company}
+note right of spa
+  Si company.profileComplete = false,
+  la SPA pide completar nombre, RUC,
+  teléfono y logo.
+end note
+@enduml

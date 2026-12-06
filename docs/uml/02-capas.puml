@@ -1,0 +1,38 @@
+@startuml capas
+title AgroPesa - Clean Architecture dentro de un módulo (ejemplo: purchases)
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+package "infrastructure" #EDE3F0 {
+  [PurchaseController] as ctrl
+  [PurchaseRepositoryAdapter] as repoAd
+  [PurchasesAcl] as acl
+  [PurchaseJpa / SpringDataPurchases] as jpa
+}
+package "application" #FFF4CC {
+  [PurchaseService] as svc
+  interface "PurchasePorts.Suppliers" as pProv
+  interface "PurchasePorts.Catalog" as pCat
+}
+package "domain" #E3F0DA {
+  [Purchase] as agg
+  interface PurchaseRepository as repo
+  interface SettledLots as lotes
+}
+
+ctrl --> svc
+svc --> agg
+svc --> repo
+svc --> pProv
+svc --> pCat
+svc --> lotes
+repoAd ..|> repo
+repoAd --> jpa
+acl ..|> pProv
+acl ..|> pCat
+
+note right of agg
+  Java puro: sin Spring ni JPA.
+  Las dependencias apuntan hacia adentro.
+end note
+@enduml

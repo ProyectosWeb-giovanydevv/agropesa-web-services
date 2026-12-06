@@ -1,0 +1,40 @@
+@startuml secuencia-venta-fabrica
+title AgroPesa - Venta de la pasa a fábrica (sábado) y cálculo de merma
+skinparam shadowing false
+autonumber
+
+actor Administrador as adm
+participant "SPA Angular" as spa
+participant "PendingFactoryFruitController\nFactorySaleController" as ctrl
+participant SaleService as svc
+participant "SalesAcl\n(PurchaseLots)" as aclLotes
+participant "StockAdapter\n(Stock)" as aclStock
+participant Sale as agg <<AggregateRoot>>
+participant SaleRepository as repo
+
+adm -> spa : abre "Pasa por vender"
+spa -> ctrl : GET /api/v1/factory/pending
+ctrl -> svc : pendingFactoryFruit()
+svc -> aclLotes : lotes de pasa sin liquidar
+aclLotes --> svc : List<PurchaseLot>
+svc --> spa : PendingFactoryFruitDto (kg por lote, días)
+
+adm -> spa : vuelve a pesar y registra la venta
+spa -> ctrl : POST /api/v1/factory/sales\n{customerId (fábrica), productId, gradeId,\n kilograms, pricePerKg, lots[] | settleAllPending}
+ctrl -> svc : register(SaleCommand)
+svc -> aclLotes : lots(ids)
+aclLotes --> svc : SettledLot[]
+alt algún lote ya vendido
+  svc --> spa : 422 LOT_ALREADY_SOLD / LOT_OF_OTHER_GRADE
+end
+svc -> aclStock : available(companyId, gradeId)
+alt kilograms > available
+  svc --> spa : 422 INSUFFICIENT_STOCK
+end
+svc -> agg : Sale.register(destination=FACTORY, lots, kilograms, price)
+agg -> agg : merma = lotKilograms - kilograms\nmerma% y días desde el primer recojo
+svc -> repo : save(sale)
+svc --> ctrl : SaleDto (shrinkageKilograms, shrinkagePercentage, daysSinceFirstPickup)
+ctrl --> spa : 201 Created
+spa --> adm : muestra comparativa compra vs venta
+@enduml

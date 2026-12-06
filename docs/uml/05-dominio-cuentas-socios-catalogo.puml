@@ -1,0 +1,108 @@
+@startuml dominio-cuentas-socios-catalogo
+title AgroPesa - Modelo de dominio: Cuentas, Socios, Catálogo e Inventario
+skinparam shadowing false
+hide empty members
+
+package accounts.domain <<Rectangle>> {
+  class Company <<AggregateRoot>> {
+    id : UUID
+    companyName : String
+    phone : String
+    address : String
+    profileComplete : boolean
+    + {static} register(...) : Company
+    + {static} provisional(ownerName, now) : Company
+    + updateProfile(...)
+  }
+  class Ruc <<ValueObject>> {
+    number : String
+    + {static} optional(String) : Ruc
+  }
+  class Logo <<ValueObject>> {
+    content : byte[]
+    contentType : String
+  }
+  class Account <<AggregateRoot>> {
+    id : UUID
+    companyId : UUID
+    name : String
+    passwordHash : String
+    googleSubject : String
+    + {static} withPassword(...) : Account
+    + {static} withGoogle(...) : Account
+    + linkGoogle(subject)
+    + recordLogin(now)
+  }
+  class Email <<ValueObject>>
+  class CompanyRegistered <<DomainEvent>> {
+    companyId : UUID
+    occurredAt : Instant
+  }
+}
+
+package partners.domain <<Rectangle>> {
+  class Partner <<AggregateRoot>> {
+    id : UUID
+    companyId : UUID
+    type : PartnerType
+    name : String
+    document : String
+    phone : String
+    active : boolean
+    + {static} register(...) : Partner
+    + update(...)
+    + deactivate(now)
+    + reactivate()
+  }
+  enum PartnerType {
+    SUPPLIER
+    BUYER
+    FACTORY
+  }
+}
+
+package catalog.domain <<Rectangle>> {
+  class Product <<AggregateRoot>> {
+    id : UUID
+    name : String
+    active : boolean
+    + rename(name)
+    + setActive(active)
+  }
+  class Grade <<AggregateRoot>> {
+    id : UUID
+    productId : UUID
+    name : String
+    factoryDestination : boolean
+    sortOrder : int
+    active : boolean
+    + update(...)
+    + setActive(active)
+  }
+  class PurchasePrice <<ValueObject>> {
+    gradeId : UUID
+    price : PricePerKg
+    effectiveFrom : LocalDate
+    note : String
+    + correct(...) : PurchasePrice
+  }
+}
+
+package inventory.domain <<Rectangle>> {
+  class ManualShrinkage <<AggregateRoot>> {
+    gradeId : UUID
+    kilograms : Kilograms
+    reason : String
+    + cancel()
+  }
+}
+
+Company --> "0..1" Ruc
+Company ..> "0..1" Logo
+Account --> Email
+Account ..> Company : companyId
+Company ..> CompanyRegistered : publica
+Partner --> PartnerType
+Grade ..> Product : productId
+PurchasePrice ..> Grade : historial
+@enduml

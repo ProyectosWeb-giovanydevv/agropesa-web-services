@@ -1,0 +1,42 @@
+@startuml modulos
+title AgroPesa - Módulos (contextos delimitados) y dependencias
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam package {
+  BackgroundColor #F7F1E3
+  BorderColor #4B1D52
+}
+
+package "shared\n(núcleo compartido)" as shared
+package "accounts" as accounts
+package "partners" as partners
+package "catalog" as catalog
+package "purchases" as purchases
+package "sales" as sales
+package "inventory" as inventory
+package "reports" as reports
+
+accounts ..> catalog : CompanyRegistered\n(evento)
+purchases --> partners : ACL\n(proveedores)
+purchases --> catalog : ACL\n(calidades, precio vigente)
+purchases --> sales : SettledLots\n(puerto)
+sales --> partners : ACL\n(compradores, fábricas)
+sales --> catalog : ACL
+sales --> purchases : ACL\n(lotes de pasa)
+sales --> inventory : Stock\n(puerto)
+inventory --> purchases : ACL\n(kilos comprados)
+inventory --> sales : ACL\n(kilos vendidos)
+inventory --> catalog : ACL
+reports --> accounts : membrete
+reports --> purchases
+reports --> sales
+reports --> inventory
+reports --> catalog
+reports --> partners
+
+note bottom of shared
+  Todos los módulos dependen de shared:
+  Kilograms, Money, PricePerKg, ContainerType,
+  RecordStatus, excepciones, seguridad y reloj.
+end note
+@enduml
