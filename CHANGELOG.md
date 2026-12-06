@@ -4,6 +4,14 @@ Todos los cambios importantes de este proyecto se registran aquí.
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Añadido
+
+- **Compras con fecha y hora editables**: campo opcional `dateTime` (hora de Lima, `yyyy-MM-ddTHH:mm:ss`) en `POST` y `PUT /purchases`. Sin él, al registrar se usa la hora actual y al corregir se conserva la guardada. Una fecha futura responde 422 `FUTURE_DATE`.
+- **Sobrante para la próxima entrega en ventas a fábrica**: campo `carriedOverKilograms`. Merma = almacenado − vendido − sobrante. El sobrante vuelve a `/factory/pending` como lote con `carryOver: true` y lo puede liquidar la siguiente venta. Una venta cuyo sobrante ya se entregó no se puede corregir ni anular (`CARRY_OVER_ALREADY_SOLD`, `editable: false`).
+- Columnas nuevas (nulas, Hibernate las agrega solo): `sale.carried_over_kilograms`, `sale.carried_over_cost`, `sale_lot.carry_over`.
+
 ## [1.1.0] - 2026-12-04
 
 ### Cambiado
