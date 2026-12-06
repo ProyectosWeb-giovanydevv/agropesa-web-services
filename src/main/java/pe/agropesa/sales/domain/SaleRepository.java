@@ -36,8 +36,17 @@ public interface SaleRepository {
     /** @return kilograms sold by grade in active sales without lots (first grade and custom grades) */
     Map<UUID, BigDecimal> kilogramsSoldWithoutLotsByGrade(UUID companyId);
 
-    /** @return purchase kilograms settled (sold + shrinkage) by grade in active factory sales */
+    /**
+     * @return kilograms settled (sold + shrinkage, without the carry-over) by grade in active factory sales
+     */
     Map<UUID, BigDecimal> settledLotKilogramsByGrade(UUID companyId);
+
+    /**
+     * Active factory sales that left fruit for the next delivery.
+     *
+     * @return those sales
+     */
+    List<Sale> withCarryover(UUID companyId);
 
     /**
      * Search filter. The date range is {@code [from, to)}.

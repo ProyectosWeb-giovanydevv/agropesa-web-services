@@ -57,6 +57,11 @@ public class SaleJpa {
     BigDecimal lotKilograms;
     @Column(name = "shrinkage_kilograms", nullable = false, precision = 14, scale = 2)
     BigDecimal shrinkageKilograms;
+    /** Nullable so that Hibernate can add the column to existing tables; {@code null} means 0. */
+    @Column(name = "carried_over_kilograms", precision = 14, scale = 2)
+    BigDecimal carriedOverKilograms;
+    @Column(name = "carried_over_cost", precision = 14, scale = 2)
+    BigDecimal carriedOverCost;
     @Column(length = 500)
     String notes;
     @Enumerated(EnumType.STRING)

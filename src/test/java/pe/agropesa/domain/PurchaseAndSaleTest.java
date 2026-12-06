@@ -88,13 +88,25 @@ class PurchaseAndSaleTest {
                 new SettledLot(UUID.randomUUID(), UUID.randomUUID(), 2, MONDAY.plusDays(2), Kilograms.of("400")));
         Sale sale = Sale.register(COMPANY, 1, UUID.randomUUID(), DestinationType.FACTORY, UUID.randomUUID(),
                 new SoldGrade(FACTORY.id(), "Fábrica", true), PricePerKg.of(new BigDecimal("0.80")), Kilograms.of("950"),
-                List.of(), lots, null, saturday);
+                List.of(), lots, Sale.Carryover.NONE, null, saturday);
         assertThat(sale.lotKilograms().value()).isEqualByComparingTo("1000");
         assertThat(sale.shrinkageKilograms()).isEqualByComparingTo("50");
         assertThat(sale.shrinkagePercentage()).isEqualByComparingTo("5.00");
         assertThat(sale.daysSinceFirstPickup()).isEqualTo(5);
         assertThat(sale.totalAmount().amount()).isEqualByComparingTo("760.00");
         assertThat(sale.averageDaysInStock()).isEqualByComparingTo("4.3"); // (5.08×600 + 3.08×400)/1000
+
+        // 30 kg did not fit in the truck: they are kept for the next delivery, not counted as shrinkage
+        Sale withCarryover = Sale.register(COMPANY, 2, UUID.randomUUID(), DestinationType.FACTORY, UUID.randomUUID(),
+                new SoldGrade(FACTORY.id(), "Fábrica", true), PricePerKg.of(new BigDecimal("0.80")), Kilograms.of("950"),
+                List.of(), lots, new Sale.Carryover(Kilograms.of("30"), new BigDecimal("18")), null, saturday);
+        assertThat(withCarryover.shrinkageKilograms()).isEqualByComparingTo("20");
+        assertThat(withCarryover.shrinkagePercentage()).isEqualByComparingTo("2.00");
+        assertThat(withCarryover.settledKilograms().value()).isEqualByComparingTo("970");
+        assertThatThrownBy(() -> Sale.register(COMPANY, 3, UUID.randomUUID(), DestinationType.FACTORY, UUID.randomUUID(),
+                new SoldGrade(FACTORY.id(), "Fábrica", true), PricePerKg.of(BigDecimal.ONE), Kilograms.of("10"),
+                List.of(), lots, new Sale.Carryover(Kilograms.of("1000"), BigDecimal.ZERO), null, saturday))
+                .hasMessageContaining("sobrante");
     }
 
     @Test
@@ -102,16 +114,16 @@ class PurchaseAndSaleTest {
         SoldGrade first = new SoldGrade(FIRST.id(), "Primera", false);
         SoldGrade factory = new SoldGrade(FACTORY.id(), "Fábrica", true);
         assertThatThrownBy(() -> Sale.register(COMPANY, 1, UUID.randomUUID(), DestinationType.BUYER, UUID.randomUUID(),
-                factory, PricePerKg.of(BigDecimal.ONE), Kilograms.of("10"), List.of(), List.of(), null, MONDAY))
+                factory, PricePerKg.of(BigDecimal.ONE), Kilograms.of("10"), List.of(), List.of(), Sale.Carryover.NONE, null, MONDAY))
                 .hasMessageContaining("fábricas");
         assertThatThrownBy(() -> Sale.register(COMPANY, 1, UUID.randomUUID(), DestinationType.FACTORY, UUID.randomUUID(),
-                factory, PricePerKg.of(BigDecimal.ONE), Kilograms.of("10"), List.of(), List.of(), null, MONDAY))
+                factory, PricePerKg.of(BigDecimal.ONE), Kilograms.of("10"), List.of(), List.of(), Sale.Carryover.NONE, null, MONDAY))
                 .hasMessageContaining("Elige");
         Sale withWeighings = Sale.register(COMPANY, 1, UUID.randomUUID(), DestinationType.BUYER, UUID.randomUUID(), first,
                 PricePerKg.of(new BigDecimal("2")), null,
                 List.of(new SaleWeighing(1, Kilograms.of("50"), 2, ContainerType.CRATE),
                         new SaleWeighing(2, Kilograms.of("25.5"), 1, ContainerType.BOX)),
-                List.of(), null, MONDAY);
+                List.of(), Sale.Carryover.NONE, null, MONDAY);
         assertThat(withWeighings.kilograms().value()).isEqualByComparingTo("75.50");
         assertThat(withWeighings.totalAmount().amount()).isEqualByComparingTo("151.00");
         assertThat(withWeighings.shrinkageKilograms()).isEqualByComparingTo("0");

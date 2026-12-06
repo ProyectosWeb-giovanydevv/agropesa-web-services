@@ -161,6 +161,37 @@ class FullApiFlowTest {
         assertThat(JsonPath.<Integer>read(json(get("/api/v1/purchases?containerType=BOX&supplierId=" + farmer), 200),
                 "$.totalElements")).isEqualTo(1);
 
+        // Date and time: automatic when omitted, editable, never in the future
+        assertThat(JsonPath.<String>read(purchase, "$.dateTime")).startsWith(today);
+        String future = LocalDate.parse(today).plusDays(1) + "T08:00:00";
+        json(post("/api/v1/purchases").content("""
+                {"supplierId":"%s","dateTime":"%s","lines":[{"gradeId":"%s","weighings":[{"kilograms":5,"containerType":"CRATE"}]}]}"""
+                .formatted(farmer, future, first)), 422);
+        String yesterday = LocalDate.parse(today).minusDays(1) + "T07:30:00";
+        String extra = json(post("/api/v1/purchases").content("""
+                {"supplierId":"%s","dateTime":"%s","lines":[{"gradeId":"%s","pricePerKg":1.4,"weighings":[{"kilograms":10,"containerType":"CRATE"}]}]}"""
+                .formatted(farmer, yesterday, first)), 201);
+        assertThat(JsonPath.<String>read(extra, "$.dateTime")).isEqualTo(yesterday);
+        String extraId = JsonPath.read(extra, "$.id");
+        // PUT replaces every line and weighing and can change the date and time
+        String twoDaysAgo = LocalDate.parse(today).minusDays(2) + "T06:15:00";
+        String corrected = json(put("/api/v1/purchases/" + extraId).content("""
+                {"supplierId":"%s","dateTime":"%s","lines":[{"gradeId":"%s","pricePerKg":1.4,"weighings":[
+                   {"kilograms":12,"containerType":"BOX"},{"kilograms":8,"containerType":"BOX"}]}]}"""
+                .formatted(farmer, twoDaysAgo, first)), 200);
+        assertThat(JsonPath.<String>read(corrected, "$.dateTime")).isEqualTo(twoDaysAgo);
+        assertThat(num(corrected, "$.totalKilograms")).isEqualTo(20.0);
+        assertThat(JsonPath.<Integer>read(corrected, "$.weighingCount")).isEqualTo(2);
+        // Without dateTime the stored one is kept
+        corrected = json(put("/api/v1/purchases/" + extraId).content("""
+                {"supplierId":"%s","lines":[{"gradeId":"%s","pricePerKg":1.4,"weighings":[{"kilograms":20,"containerType":"BOX"}]}]}"""
+                .formatted(farmer, first)), 200);
+        assertThat(JsonPath.<String>read(corrected, "$.dateTime")).isEqualTo(twoDaysAgo);
+        json(put("/api/v1/purchases/" + extraId).content("""
+                {"supplierId":"%s","dateTime":"%s","lines":[{"gradeId":"%s","pricePerKg":1.4,"weighings":[{"kilograms":20,"containerType":"BOX"}]}]}"""
+                .formatted(farmer, future, first)), 422);
+        json(post("/api/v1/purchases/" + extraId + "/cancel").content("{\"reason\":\"prueba de fecha\"}"), 200);
+
         // Inventory
         String stock = json(get("/api/v1/inventory"), 200);
         assertThat(num(stock, "$[0].available")).isEqualTo(260.0);
@@ -194,9 +225,49 @@ class FullApiFlowTest {
 
         // The purchase cannot be corrected or cancelled while its factory fruit is sold
         json(post("/api/v1/purchases/" + purchaseId + "/cancel").content("{\"reason\":\"prueba\"}"), 422);
+        json(put("/api/v1/purchases/" + purchaseId).content("""
+                {"supplierId":"%s","lines":[{"gradeId":"%s","weighings":[{"kilograms":5,"containerType":"CRATE"}]}]}"""
+                .formatted(farmer, first)), 422);
         assertThat(JsonPath.<Boolean>read(json(get("/api/v1/purchases/" + purchaseId), 200), "$.editable")).isFalse();
         json(post("/api/v1/factory/sales/" + factorySaleId + "/cancel").content("{\"reason\":\"pesaje equivocado\"}"), 200);
         assertThat(num(json(get("/api/v1/factory/pending"), 200), "$.totalKilograms")).isEqualTo(200.0);
+
+        // Carry-over: 30 kg did not fit in the truck, they stay pending for the next delivery (not shrinkage)
+        String partial = """
+                {"customerId":"%s","gradeId":"%s","pricePerKg":0.9,"kilograms":150,"carriedOverKilograms":30,"lots":["%s"]}"""
+                .formatted(factory, factoryGrade, lot);
+        String partialComparison = json(post("/api/v1/factory/sales/comparison").content(partial), 200);
+        assertThat(num(partialComparison, "$.carriedOverKilograms")).isEqualTo(30.0);
+        assertThat(num(partialComparison, "$.shrinkageKilograms")).isEqualTo(20.0);
+        assertThat(num(partialComparison, "$.lotCost")).isEqualTo(200 * 0.65 - 30 * 0.65);
+        String firstDelivery = json(post("/api/v1/factory/sales").content(partial), 201);
+        String firstDeliveryId = JsonPath.read(firstDelivery, "$.id");
+        assertThat(num(firstDelivery, "$.shrinkageKilograms")).isEqualTo(20.0);
+        String leftover = json(get("/api/v1/factory/pending"), 200);
+        assertThat(num(leftover, "$.totalKilograms")).isEqualTo(30.0);
+        assertThat(JsonPath.<Boolean>read(leftover, "$.lots[0].carryOver")).isTrue();
+        assertThat(JsonPath.<String>read(leftover, "$.lots[0].purchaseLineId")).isEqualTo(firstDeliveryId);
+        assertThat(num(leftover, "$.lots[0].cost")).isEqualTo(30 * 0.65);
+        json(post("/api/v1/factory/sales").content("""
+                {"customerId":"%s","gradeId":"%s","pricePerKg":0.9,"kilograms":10,"carriedOverKilograms":200,"lots":["%s"]}"""
+                .formatted(factory, factoryGrade, firstDeliveryId)), 422);
+        String secondDelivery = json(post("/api/v1/factory/sales").content("""
+                {"customerId":"%s","gradeId":"%s","pricePerKg":0.9,"kilograms":28,"settleAllPending":true}"""
+                .formatted(factory, factoryGrade)), 201);
+        assertThat(num(secondDelivery, "$.shrinkageKilograms")).isEqualTo(2.0);
+        assertThat(JsonPath.<Boolean>read(secondDelivery, "$.lots[0].carryOver")).isTrue();
+        assertThat(num(json(get("/api/v1/factory/pending"), 200), "$.totalKilograms")).isEqualTo(0.0);
+        // The first delivery cannot be cancelled while its carry-over is in the second one
+        assertThat(JsonPath.<Boolean>read(json(get("/api/v1/factory/sales/" + firstDeliveryId), 200), "$.editable"))
+                .isFalse();
+        assertThat(JsonPath.<String>read(json(post("/api/v1/factory/sales/" + firstDeliveryId + "/cancel")
+                .content("{\"reason\":\"x\"}"), 422), "$.code")).isEqualTo("CARRY_OVER_ALREADY_SOLD");
+        json(post("/api/v1/factory/sales/" + JsonPath.read(secondDelivery, "$.id") + "/cancel")
+                .content("{\"reason\":\"prueba\"}"), 200);
+        assertThat(num(json(get("/api/v1/factory/pending"), 200), "$.totalKilograms")).isEqualTo(30.0);
+        json(post("/api/v1/factory/sales/" + firstDeliveryId + "/cancel").content("{\"reason\":\"prueba\"}"), 200);
+        assertThat(num(json(get("/api/v1/factory/pending"), 200), "$.totalKilograms")).isEqualTo(200.0);
+
         json(post("/api/v1/factory/sales").content(order.replace("\"lots\":[\"" + lot + "\"]", "\"settleAllPending\":true")), 201);
 
         // Dashboard

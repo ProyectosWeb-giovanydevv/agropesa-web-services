@@ -1,6 +1,7 @@
 package pe.agropesa.sales.application;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -78,10 +79,10 @@ public class SaleService {
         Prepared prepared = prepare(companyId, destination, command, now, null, null);
         Sale sale = Sale.register(companyId, repository.nextNumber(companyId), prepared.customer().id(), destination,
                 prepared.productId(), prepared.grade(), prepared.price(), prepared.kilograms(), prepared.weighings(),
-                prepared.lots(), command.notes(), now);
+                prepared.lots(), prepared.carryover(), command.notes(), now);
         checkStock(companyId, sale, null);
         repository.save(sale);
-        return toDto(sale, prepared.customer());
+        return toDto(sale, prepared.customer(), true);
     }
 
     /** @return the corrected sale (same number, date and time) */
@@ -89,26 +90,28 @@ public class SaleService {
     public SaleDto correct(DestinationType destination, UUID id, SaleCommand command) {
         UUID companyId = currentUser.companyId();
         Sale sale = load(companyId, destination, id);
+        checkCarryoverNotUsed(companyId, sale);
         if (command.productId() != null && !command.productId().equals(sale.productId())) {
             throw new BusinessRuleException("PRODUCT_NOT_EDITABLE", "No se puede cambiar el producto de una venta");
         }
         Kilograms previousKilograms = sale.kilograms();
         Prepared prepared = prepare(companyId, destination, command, sale.soldAt(), sale.productId(), sale);
         sale.correct(prepared.customer().id(), destination, prepared.grade(), prepared.price(), prepared.kilograms(),
-                prepared.weighings(), prepared.lots(), command.notes());
+                prepared.weighings(), prepared.lots(), prepared.carryover(), command.notes());
         checkStock(companyId, sale, previousKilograms);
         repository.save(sale);
-        return toDto(sale, prepared.customer());
+        return toDto(sale, prepared.customer(), true);
     }
 
-    /** @return the cancelled sale; its lots become pending again */
+    /** @return the cancelled sale; its lots become pending again (and its carry-over disappears) */
     @Transactional
     public SaleDto cancel(DestinationType destination, UUID id, String reason) {
         UUID companyId = currentUser.companyId();
         Sale sale = load(companyId, destination, id);
+        checkCarryoverNotUsed(companyId, sale);
         sale.cancel(reason, LocalDateTime.now(clock));
         repository.save(sale);
-        return toDto(sale, customers.customer(companyId, sale.customerId()).orElse(null));
+        return toDto(sale, customers.customer(companyId, sale.customerId()).orElse(null), false);
     }
 
     /** @return one sale */
@@ -116,7 +119,8 @@ public class SaleService {
     public SaleDto get(DestinationType destination, UUID id) {
         UUID companyId = currentUser.companyId();
         Sale sale = load(companyId, destination, id);
-        return toDto(sale, customers.customer(companyId, sale.customerId()).orElse(null));
+        return toDto(sale, customers.customer(companyId, sale.customerId()).orElse(null),
+                !sale.isCancelled() && usedCarryovers(companyId, List.of(sale)).isEmpty());
     }
 
     /** @return one page of sales, newest first */
@@ -140,8 +144,10 @@ public class SaleService {
                 dates.start(), dates.endExclusive(), includeCancelled));
         Map<UUID, CustomerRef> customerMap = customers.customers(companyId,
                 sales.stream().map(Sale::customerId).collect(Collectors.toSet()));
+        Set<UUID> used = usedCarryovers(companyId, sales);
         return sales.stream().sorted(Comparator.comparing(Sale::soldAt).reversed())
-                .map(sale -> toDto(sale, customerMap.get(sale.customerId()))).toList();
+                .map(sale -> toDto(sale, customerMap.get(sale.customerId()),
+                        !sale.isCancelled() && !used.contains(sale.id()))).toList();
     }
 
     /**
@@ -159,7 +165,7 @@ public class SaleService {
                 .map(lot -> new PendingLotDto(lot.purchaseLineId(), lot.purchaseId(), lot.purchaseNumber(),
                         lot.purchaseDate(), new PartyDto(lot.supplierId(), lot.supplier(), null), lot.gradeId(),
                         lot.grade(), lot.kilograms(), lot.pricePerKg(), lot.cost(),
-                        ChronoUnit.DAYS.between(lot.purchaseDate().toLocalDate(), now.toLocalDate())))
+                        ChronoUnit.DAYS.between(lot.purchaseDate().toLocalDate(), now.toLocalDate()), lot.carryOver()))
                 .toList();
         BigDecimal kilograms = lots.stream().map(PendingLotDto::kilograms).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal cost = lots.stream().map(PendingLotDto::cost).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -180,17 +186,18 @@ public class SaleService {
         Prepared prepared = prepare(companyId, DestinationType.FACTORY, command, now, null, null);
         Sale simulated = Sale.register(companyId, 1, prepared.customer().id(), DestinationType.FACTORY,
                 prepared.productId(), prepared.grade(), prepared.price(), prepared.kilograms(), prepared.weighings(),
-                prepared.lots(), null, now);
+                prepared.lots(), prepared.carryover(), null, now);
         BigDecimal cost = prepared.lotCost();
         BigDecimal amount = simulated.totalAmount().amount();
         return new FactoryComparisonDto(simulated.lotKilograms().value(), simulated.kilograms().value(),
+                simulated.carriedOverKilograms().value(),
                 simulated.shrinkageKilograms(), simulated.shrinkagePercentage(), cost, amount, amount.subtract(cost),
                 simulated.averageDaysInStock(), simulated.daysSinceFirstPickup(), simulated.lots().size());
     }
 
     private record Prepared(CustomerRef customer, UUID productId, SoldGrade grade, PricePerKg price,
                             Kilograms kilograms, List<SaleWeighing> weighings, List<SettledLot> lots,
-                            BigDecimal lotCost) {
+                            Sale.Carryover carryover, BigDecimal lotCost) {
     }
 
     private Prepared prepare(UUID companyId, DestinationType destination, SaleCommand command, LocalDateTime saleDate,
@@ -240,7 +247,9 @@ public class SaleService {
                         "Elige qué compras de pasa estás vendiendo");
                 Set<UUID> requested = new HashSet<>(command.lots());
                 Guard.check(requested.size() == command.lots().size(), "REPEATED_LOT", "Un lote aparece dos veces");
-                chosen = purchaseLots.lots(companyId, productId, requested);
+                chosen = new ArrayList<>(purchaseLots.lots(companyId, productId, requested));
+                carryoverLots(companyId, productId, excludeSaleId).stream()
+                        .filter(lot -> requested.contains(lot.purchaseLineId())).forEach(chosen::add);
                 Guard.check(chosen.size() == requested.size(), "LOT_NOT_FOUND",
                         "Alguna de las compras elegidas no existe o está anulada");
                 Set<UUID> taken = repository.settledLots(companyId, requested, excludeSaleId);
@@ -251,24 +260,67 @@ public class SaleService {
             }
             for (PurchaseLot lot : chosen) {
                 lots.add(new SettledLot(lot.purchaseLineId(), lot.purchaseId(), lot.purchaseNumber(),
-                        lot.purchaseDate(), Kilograms.of(lot.kilograms())));
+                        lot.purchaseDate(), Kilograms.of(lot.kilograms()), lot.carryOver()));
                 cost = cost.add(lot.cost());
             }
         }
+        Sale.Carryover carryover = Sale.Carryover.NONE;
+        BigDecimal carried = command.carriedOverKilograms();
+        if (carried != null && carried.signum() != 0) {
+            Guard.check(carried.signum() > 0, "INVALID_WEIGHT", "El sobrante no puede ser negativo");
+            BigDecimal stored = lots.stream().map(lot -> lot.kilograms().value()).reduce(BigDecimal.ZERO, BigDecimal::add);
+            // The carry-over keeps the average purchase cost of the lots it comes from.
+            BigDecimal carriedCost = stored.signum() == 0 ? BigDecimal.ZERO
+                    : cost.multiply(carried).divide(stored, 2, RoundingMode.HALF_UP);
+            carryover = new Sale.Carryover(Kilograms.of(carried), carriedCost);
+            cost = cost.subtract(carriedCost);
+        }
         PricePerKg price = PricePerKg.of(Guard.notNull(command.pricePerKg(), "precio por kg"));
         return new Prepared(customer, productId, new SoldGrade(grade.id(), grade.name(), grade.factoryDestination()), price,
-                kilograms, weighings, lots, cost);
+                kilograms, weighings, lots, carryover, cost);
     }
 
     private List<PurchaseLot> pending(UUID companyId, UUID productId, UUID gradeId, UUID excludeSaleId) {
         UUID product = productId != null ? productId : resolveProduct(companyId, null);
-        List<PurchaseLot> all = purchaseLots.lots(companyId, product, null);
+        List<PurchaseLot> all = new ArrayList<>(purchaseLots.lots(companyId, product, null));
+        all.addAll(carryoverLots(companyId, product, excludeSaleId));
         Set<UUID> settled = repository.settledLots(companyId, null, excludeSaleId);
         return all.stream()
                 .filter(lot -> !settled.contains(lot.purchaseLineId()))
                 .filter(lot -> gradeId == null || lot.gradeId().equals(gradeId))
                 .sorted(Comparator.comparing(PurchaseLot::purchaseDate))
                 .toList();
+    }
+
+    /**
+     * Carry-overs left by active factory sales, as lots that a later sale can settle.
+     *
+     * @param excludeSaleId sale whose own carry-over is skipped (the one being corrected), or {@code null}
+     * @return carry-over lots of the product (settled or not)
+     */
+    private List<PurchaseLot> carryoverLots(UUID companyId, UUID productId, UUID excludeSaleId) {
+        return repository.withCarryover(companyId).stream()
+                .filter(sale -> sale.productId().equals(productId) && !sale.id().equals(excludeSaleId))
+                .map(sale -> {
+                    BigDecimal kilograms = sale.carriedOverKilograms().value();
+                    BigDecimal pricePerKg = sale.carriedOverCost().divide(kilograms, 4, RoundingMode.HALF_UP);
+                    return new PurchaseLot(sale.id(), sale.id(), sale.number(), sale.firstPickup(), null, null,
+                            sale.grade().id(), sale.grade().name(), kilograms, pricePerKg, sale.carriedOverCost(), true);
+                })
+                .toList();
+    }
+
+    /** @return ids of the given sales whose carry-over was already settled by another active sale */
+    private Set<UUID> usedCarryovers(UUID companyId, List<Sale> sales) {
+        List<UUID> withCarryover = sales.stream().filter(Sale::hasCarryover).map(Sale::id).toList();
+        return withCarryover.isEmpty() ? Set.of() : repository.settledLots(companyId, withCarryover, null);
+    }
+
+    private void checkCarryoverNotUsed(UUID companyId, Sale sale) {
+        if (!usedCarryovers(companyId, List.of(sale)).isEmpty()) {
+            throw new BusinessRuleException("CARRY_OVER_ALREADY_SOLD", "El sobrante de esta venta ya se entregó en "
+                    + "otra venta a fábrica: anula o corrige primero esa venta");
+        }
     }
 
     /** First grade and custom grades: never sell more than what is in stock (unless configured otherwise). */
@@ -303,7 +355,7 @@ public class SaleService {
                 .orElseThrow(() -> new NotFoundException("SALE", "la venta", id));
     }
 
-    static SaleDto toDto(Sale sale, CustomerRef customer) {
+    static SaleDto toDto(Sale sale, CustomerRef customer, boolean editable) {
         return new SaleDto(sale.id(), sale.number(), sale.soldAt(), sale.destination(),
                 customer == null ? null : new PartyDto(customer.id(), customer.name(), customer.document()),
                 sale.productId(), sale.grade().id(), sale.grade().name(), sale.price().value(),
@@ -311,8 +363,8 @@ public class SaleService {
                 sale.weighings().stream().map(w -> new WeighingDto(w.number(), w.kilograms().value(),
                         w.containerCount(), w.containerType())).toList(),
                 sale.lots().stream().map(lot -> new LotDto(lot.purchaseLineId(), lot.purchaseId(),
-                        lot.purchaseNumber(), lot.purchaseDate(), lot.kilograms().value())).toList(),
-                sale.lotKilograms().value(), sale.shrinkageKilograms(), sale.shrinkagePercentage(),
+                        lot.purchaseNumber(), lot.purchaseDate(), lot.kilograms().value(), lot.carryOver())).toList(),
+                sale.lotKilograms().value(), sale.carriedOverKilograms().value(), editable && !sale.isCancelled(), sale.shrinkageKilograms(), sale.shrinkagePercentage(),
                 sale.averageDaysInStock(), sale.daysSinceFirstPickup(), sale.notes(), sale.status(),
                 sale.cancelledAt(), sale.cancellationReason());
     }
