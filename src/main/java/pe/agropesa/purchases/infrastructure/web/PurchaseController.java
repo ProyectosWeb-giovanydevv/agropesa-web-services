@@ -12,6 +12,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -59,11 +60,12 @@ class PurchaseController {
     }
 
     /** Purchase form. */
-    record PurchaseRequest(@NotNull UUID supplierId, UUID productId, @Size(max = 500) String notes,
+    record PurchaseRequest(@NotNull UUID supplierId, UUID productId, LocalDateTime dateTime,
+                           @Size(max = 500) String notes,
                            @NotEmpty @Size(max = 20) List<@Valid @NotNull LineRequest> lines) {
 
         PurchaseCommand toCommand() {
-            return new PurchaseCommand(supplierId, productId, notes, lines.stream().map(line -> new LineCommand(
+            return new PurchaseCommand(supplierId, productId, dateTime, notes, lines.stream().map(line -> new LineCommand(
                     line.gradeId(), line.pricePerKg(), line.weighings() == null ? List.of() : line.weighings().stream()
                     .map(w -> new WeighingCommand(w.kilograms(), w.containerCount(), w.containerType())).toList()))
                     .toList());

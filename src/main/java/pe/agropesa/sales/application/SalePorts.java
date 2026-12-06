@@ -40,7 +40,15 @@ public final class SalePorts {
      */
     public record PurchaseLot(UUID purchaseLineId, UUID purchaseId, long purchaseNumber, LocalDateTime purchaseDate,
                               UUID supplierId, String supplier, UUID gradeId, String grade, BigDecimal kilograms,
-                              BigDecimal pricePerKg, BigDecimal cost) {
+                              BigDecimal pricePerKg, BigDecimal cost, boolean carryOver) {
+
+        /** Creates a lot that comes from a purchase line. */
+        public PurchaseLot(UUID purchaseLineId, UUID purchaseId, long purchaseNumber, LocalDateTime purchaseDate,
+                           UUID supplierId, String supplier, UUID gradeId, String grade, BigDecimal kilograms,
+                           BigDecimal pricePerKg, BigDecimal cost) {
+            this(purchaseLineId, purchaseId, purchaseNumber, purchaseDate, supplierId, supplier, gradeId, grade,
+                    kilograms, pricePerKg, cost, false);
+        }
     }
 
     /** Access to buyers and factories (partners context). */

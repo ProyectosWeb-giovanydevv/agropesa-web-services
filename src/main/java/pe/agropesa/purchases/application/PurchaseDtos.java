@@ -24,8 +24,14 @@ public final class PurchaseDtos {
     public record LineCommand(UUID gradeId, BigDecimal pricePerKg, List<WeighingCommand> weighings) {
     }
 
-    /** A purchase; {@code productId = null} uses the default product. */
-    public record PurchaseCommand(UUID supplierId, UUID productId, String notes, List<LineCommand> lines) {
+    /**
+     * A purchase; {@code productId = null} uses the default product.
+     *
+     * @param dateTime date and time of the purchase (Lima time); {@code null} uses the current time when
+     *                 registering and keeps the stored one when correcting
+     */
+    public record PurchaseCommand(UUID supplierId, UUID productId, LocalDateTime dateTime, String notes,
+                                  List<LineCommand> lines) {
     }
 
     /** Supplier summary inside a purchase. */

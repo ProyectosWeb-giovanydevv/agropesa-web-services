@@ -23,7 +23,7 @@ public class Purchase {
     private final long number;
     private UUID supplierId;
     private final UUID productId;
-    private final LocalDateTime purchasedAt;
+    private LocalDateTime purchasedAt;
     private List<PurchaseLine> lines;
     private String notes;
     private RecordStatus status;
@@ -46,7 +46,7 @@ public class Purchase {
     }
 
     /**
-     * Factory: the date and time are set by the system when the purchase is registered, not by the user.
+     * Factory. The application service passes the date and time typed by the user, or the current time.
      *
      * @return the new purchase
      */
@@ -65,14 +65,17 @@ public class Purchase {
     }
 
     /**
-     * Corrects a purchase, keeping its number, date and time. Not allowed when one of its lots was already
-     * sold to a factory.
+     * Corrects a purchase, keeping its number. Every line and weighing is replaced. Not allowed when one of its
+     * lots was already sold to a factory.
      *
+     * @param purchasedAt new date and time of the purchase
      * @param settledLots ids of the lines already settled by a factory sale
      */
-    public void correct(UUID supplierId, List<PurchaseLine> lines, String notes, Set<UUID> settledLots) {
+    public void correct(UUID supplierId, LocalDateTime purchasedAt, List<PurchaseLine> lines, String notes,
+                        Set<UUID> settledLots) {
         checkActive();
         checkNoSettledLots(settledLots);
+        this.purchasedAt = Guard.notNull(purchasedAt, "fecha y hora");
         apply(supplierId, lines, notes);
     }
 
@@ -165,7 +168,7 @@ public class Purchase {
         return productId;
     }
 
-    /** @return date and time set by the system */
+    /** @return date and time of the purchase (Lima time) */
     public LocalDateTime purchasedAt() {
         return purchasedAt;
     }
