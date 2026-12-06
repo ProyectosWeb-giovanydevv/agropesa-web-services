@@ -55,6 +55,7 @@ abstract class SaleController {
                        @Size(max = 500) List<@Valid @NotNull WeighingRequest> weighings,
                        @Size(max = 500) List<@NotNull UUID> lots,
                        Boolean settleAllPending,
+                       @DecimalMin("0") BigDecimal carriedOverKilograms,
                        @Size(max = 500) String notes) {
 
         SaleCommand toCommand() {
@@ -62,7 +63,7 @@ abstract class SaleController {
                     weighings == null ? List.of() : weighings.stream()
                             .map(w -> new SaleWeighingCommand(w.kilograms(), w.containerCount(), w.containerType()))
                             .toList(),
-                    lots, Boolean.TRUE.equals(settleAllPending), notes);
+                    lots, Boolean.TRUE.equals(settleAllPending), carriedOverKilograms, notes);
         }
     }
 
@@ -104,7 +105,8 @@ abstract class SaleController {
         return service.correct(destination, id, request.toCommand());
     }
 
-    @Operation(summary = "Cancel (for factory sales, its lots become pending again)")
+    @Operation(summary = "Cancel (for factory sales, its lots become pending again; not allowed when its carry-over "
+            + "was already used by another sale)")
     @PostMapping("/{id}/cancel")
     SaleDto cancel(@PathVariable UUID id, @Valid @RequestBody CancelRequest request) {
         return service.cancel(destination, id, request.reason());

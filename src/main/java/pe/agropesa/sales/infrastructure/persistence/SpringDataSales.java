@@ -34,7 +34,12 @@ interface SpringDataSales extends JpaRepository<SaleJpa, UUID>, JpaSpecification
             + "and s.status = " + REGISTERED + " group by s.gradeId")
     List<Object[]> kilogramsWithoutLots(UUID companyId);
 
-    @Query("select s.gradeId, sum(s.lotKilograms) from SaleJpa s where s.companyId = :companyId "
-            + "and s.lotKilograms > 0 and s.status = " + REGISTERED + " group by s.gradeId")
+    @Query("select s.gradeId, sum(s.lotKilograms - coalesce(s.carriedOverKilograms, 0)) from SaleJpa s "
+            + "where s.companyId = :companyId and s.lotKilograms > 0 and s.status = " + REGISTERED
+            + " group by s.gradeId")
     List<Object[]> lotKilograms(UUID companyId);
+
+    @Query("select s from SaleJpa s where s.companyId = :companyId and s.carriedOverKilograms > 0 and s.status = "
+            + REGISTERED)
+    List<SaleJpa> withCarryover(UUID companyId);
 }

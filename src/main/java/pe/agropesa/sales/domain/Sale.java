@@ -18,7 +18,8 @@ import pe.agropesa.shared.domain.RecordStatus;
 
 /**
  * Aggregate root: a sale to a buyer (first-grade fruit) or to a factory (factory-grade fruit).
- * A factory sale settles purchase lots, and the shrinkage comes from comparing both weights.
+ * A factory sale settles purchase lots, and the shrinkage comes from comparing both weights. Fruit that did not fit
+ * in the delivery can be kept as a "carry-over" for the next one, so it is not counted as shrinkage.
  */
 public class Sale {
 
@@ -37,6 +38,8 @@ public class Sale {
     private Kilograms kilograms;
     private List<SaleWeighing> weighings;
     private List<SettledLot> lots;
+    private Kilograms carriedOverKilograms;
+    private BigDecimal carriedOverCost;
     private String notes;
     private RecordStatus status;
     private LocalDateTime cancelledAt;
@@ -44,8 +47,8 @@ public class Sale {
 
     private Sale(UUID id, UUID companyId, long number, UUID customerId, DestinationType destination, UUID productId,
                  SoldGrade grade, LocalDateTime soldAt, PricePerKg price, Kilograms kilograms,
-                 List<SaleWeighing> weighings, List<SettledLot> lots, String notes, RecordStatus status,
-                 LocalDateTime cancelledAt, String cancellationReason) {
+                 List<SaleWeighing> weighings, List<SettledLot> lots, Carryover carryover, String notes,
+                 RecordStatus status, LocalDateTime cancelledAt, String cancellationReason) {
         this.id = Guard.notNull(id, "id");
         this.companyId = Guard.notNull(companyId, "companyId");
         Guard.check(number > 0, "INVALID_NUMBER", "Número de venta inválido");
@@ -55,7 +58,25 @@ public class Sale {
         this.status = Guard.notNull(status, "estado");
         this.cancelledAt = cancelledAt;
         this.cancellationReason = cancellationReason;
-        apply(customerId, destination, grade, price, kilograms, weighings, lots, notes);
+        apply(customerId, destination, grade, price, kilograms, weighings, lots, carryover, notes);
+    }
+
+    /**
+     * Fruit of the settled lots kept for the next factory delivery.
+     *
+     * @param kilograms kilograms kept (0 = none)
+     * @param cost      purchase cost of those kilograms (proportional to the lots)
+     */
+    public record Carryover(Kilograms kilograms, BigDecimal cost) {
+
+        /** No carry-over. */
+        public static final Carryover NONE = new Carryover(Kilograms.ZERO, BigDecimal.ZERO);
+
+        /** Validates the fields. */
+        public Carryover {
+            kilograms = kilograms == null ? Kilograms.ZERO : kilograms;
+            cost = cost == null ? BigDecimal.ZERO : cost;
+        }
     }
 
     /**
@@ -66,25 +87,28 @@ public class Sale {
      */
     public static Sale register(UUID companyId, long number, UUID customerId, DestinationType destination,
                                 UUID productId, SoldGrade grade, PricePerKg price, Kilograms kilograms,
-                                List<SaleWeighing> weighings, List<SettledLot> lots, String notes, LocalDateTime now) {
+                                List<SaleWeighing> weighings, List<SettledLot> lots, Carryover carryover,
+                                String notes, LocalDateTime now) {
         return new Sale(UUID.randomUUID(), companyId, number, customerId, destination, productId, grade, now, price,
-                kilograms, weighings, lots, notes, RecordStatus.REGISTERED, null, null);
+                kilograms, weighings, lots, carryover, notes, RecordStatus.REGISTERED, null, null);
     }
 
     /** @return a sale read from storage */
     public static Sale restore(UUID id, UUID companyId, long number, UUID customerId, DestinationType destination,
                                UUID productId, SoldGrade grade, LocalDateTime soldAt, PricePerKg price,
-                               Kilograms kilograms, List<SaleWeighing> weighings, List<SettledLot> lots, String notes,
-                               RecordStatus status, LocalDateTime cancelledAt, String cancellationReason) {
+                               Kilograms kilograms, List<SaleWeighing> weighings, List<SettledLot> lots,
+                               Carryover carryover, String notes, RecordStatus status, LocalDateTime cancelledAt,
+                               String cancellationReason) {
         return new Sale(id, companyId, number, customerId, destination, productId, grade, soldAt, price, kilograms,
-                weighings, lots, notes, status, cancelledAt, cancellationReason);
+                weighings, lots, carryover, notes, status, cancelledAt, cancellationReason);
     }
 
     /** Corrects the sale, keeping its number, date and time. */
     public void correct(UUID customerId, DestinationType destination, SoldGrade grade, PricePerKg price,
-                        Kilograms kilograms, List<SaleWeighing> weighings, List<SettledLot> lots, String notes) {
+                        Kilograms kilograms, List<SaleWeighing> weighings, List<SettledLot> lots,
+                        Carryover carryover, String notes) {
         checkActive();
-        apply(customerId, destination, grade, price, kilograms, weighings, lots, notes);
+        apply(customerId, destination, grade, price, kilograms, weighings, lots, carryover, notes);
     }
 
     /**
@@ -101,7 +125,8 @@ public class Sale {
     }
 
     private void apply(UUID customerId, DestinationType destination, SoldGrade grade, PricePerKg price,
-                       Kilograms kilograms, List<SaleWeighing> weighings, List<SettledLot> lots, String notes) {
+                       Kilograms kilograms, List<SaleWeighing> weighings, List<SettledLot> lots,
+                       Carryover carryover, String notes) {
         this.customerId = Guard.notNull(customerId, "comprador");
         this.destination = Guard.notNull(destination, "destino");
         this.grade = Guard.notNull(grade, "calidad");
@@ -132,7 +157,18 @@ public class Sale {
                 throw new BusinessRuleException("LOT_AFTER_SALE",
                         "No puedes vender pasa de una compra posterior a la venta");
             }
+            Guard.check(!lot.purchaseLineId().equals(id), "OWN_CARRY_OVER",
+                    "Una venta no puede usar su propio sobrante");
         }
+        Carryover kept = carryover == null ? Carryover.NONE : carryover;
+        Guard.check(kept.kilograms().value().signum() == 0 || !this.lots.isEmpty(), "CARRY_OVER_WITHOUT_LOTS",
+                "Solo una venta a fábrica puede dejar sobrante para la próxima entrega");
+        Guard.check(!kept.kilograms().isPositive() || kept.kilograms().value().compareTo(lotKilograms().value()) < 0,
+                "CARRY_OVER_TOO_LARGE",
+                "El sobrante debe ser menor que los kilos almacenados de los lotes ("
+                        + lotKilograms().value().toPlainString() + " kg)");
+        this.carriedOverKilograms = kept.kilograms();
+        this.carriedOverCost = kept.cost();
         this.notes = Guard.optionalText(notes, "observación", 500);
     }
 
@@ -153,15 +189,42 @@ public class Sale {
     }
 
     /**
-     * Shrinkage = kilograms bought in the lots − kilograms sold. Negative when the factory weighed more.
+     * Shrinkage = kilograms of the lots − kilograms sold − kilograms carried over to the next delivery.
+     * Negative when the factory weighed more.
      *
      * @return the shrinkage, or 0 when there are no lots
      */
     public BigDecimal shrinkageKilograms() {
-        return lots.isEmpty() ? BigDecimal.ZERO.setScale(2) : lotKilograms().value().subtract(kilograms.value());
+        return lots.isEmpty() ? BigDecimal.ZERO.setScale(2)
+                : lotKilograms().value().subtract(kilograms.value()).subtract(carriedOverKilograms.value());
     }
 
-    /** @return shrinkage as a percentage of the kilograms bought, 2 decimals */
+    /** @return kilograms kept for the next factory delivery (0 = none) */
+    public Kilograms carriedOverKilograms() {
+        return carriedOverKilograms;
+    }
+
+    /** @return purchase cost of the kilograms carried over */
+    public BigDecimal carriedOverCost() {
+        return carriedOverCost;
+    }
+
+    /** @return {@code true} when this sale left fruit for the next delivery */
+    public boolean hasCarryover() {
+        return carriedOverKilograms.isPositive();
+    }
+
+    /** @return the kilograms bought in the lots minus the carry-over: what this sale really settled */
+    public Kilograms settledKilograms() {
+        return Kilograms.of(lotKilograms().value().subtract(carriedOverKilograms.value()));
+    }
+
+    /** @return the oldest pickup among the lots, or {@code null} */
+    public LocalDateTime firstPickup() {
+        return lots.stream().map(SettledLot::purchaseDate).min(LocalDateTime::compareTo).orElse(null);
+    }
+
+    /** @return shrinkage as a percentage of the kilograms of the lots, 2 decimals */
     public BigDecimal shrinkagePercentage() {
         BigDecimal base = lotKilograms().value();
         return base.signum() == 0 ? BigDecimal.ZERO.setScale(2)

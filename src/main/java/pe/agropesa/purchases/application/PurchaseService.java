@@ -63,7 +63,8 @@ public class PurchaseService {
     }
 
     /**
-     * Registers a purchase. The server sets the date and time; a grade block without weighings is ignored.
+     * Registers a purchase. Without {@code dateTime} the server uses the current time; a future date is rejected.
+     * A grade block without weighings is ignored.
      *
      * @return the new purchase
      */
@@ -72,16 +73,17 @@ public class PurchaseService {
         UUID companyId = currentUser.companyId();
         SupplierRef supplier = activeSupplier(companyId, command.supplierId());
         UUID productId = resolveProduct(companyId, command.productId());
-        LocalDateTime now = LocalDateTime.now(clock);
-        List<PurchaseLine> lines = buildLines(companyId, productId, command.lines(), now.toLocalDate(), List.of());
+        LocalDateTime dateTime = resolveDateTime(command.dateTime(), LocalDateTime.now(clock));
+        List<PurchaseLine> lines = buildLines(companyId, productId, command.lines(), dateTime.toLocalDate(), List.of());
         Purchase purchase = Purchase.register(companyId, repository.nextNumber(companyId), supplier.id(), productId,
-                lines, command.notes(), now);
+                lines, command.notes(), dateTime);
         repository.save(purchase);
         return PurchaseDto.from(purchase, toDto(supplier), true);
     }
 
     /**
-     * Corrects a purchase, keeping its number, date and time.
+     * Corrects a purchase, keeping its number. Lines and weighings are replaced completely; without
+     * {@code dateTime} the stored date and time are kept. Not allowed when a factory lot was already sold.
      *
      * @return the corrected purchase
      */
@@ -96,9 +98,10 @@ public class PurchaseService {
         if (command.productId() != null && !command.productId().equals(purchase.productId())) {
             throw new BusinessRuleException("PRODUCT_NOT_EDITABLE", "No se puede cambiar el producto de una compra");
         }
+        LocalDateTime dateTime = resolveDateTime(command.dateTime(), purchase.purchasedAt());
         List<PurchaseLine> lines = buildLines(companyId, purchase.productId(), command.lines(),
-                purchase.purchasedAt().toLocalDate(), purchase.lines());
-        purchase.correct(supplier.id(), lines, command.notes(), settled(companyId, purchase));
+                dateTime.toLocalDate(), purchase.lines());
+        purchase.correct(supplier.id(), dateTime, lines, command.notes(), settled(companyId, purchase));
         repository.save(purchase);
         return PurchaseDto.from(purchase, toDto(supplier), true);
     }
@@ -234,6 +237,22 @@ public class PurchaseService {
                     PricePerKg.of(price), weighings));
         }
         return lines;
+    }
+
+    /**
+     * @param requested date and time typed by the user, or {@code null}
+     * @param fallback  value used when nothing was typed
+     * @return the date and time to store, truncated to seconds
+     */
+    private LocalDateTime resolveDateTime(LocalDateTime requested, LocalDateTime fallback) {
+        if (requested == null) {
+            return fallback.withNano(0);
+        }
+        // One minute of tolerance for small clock differences between the browser and the server.
+        if (requested.isAfter(LocalDateTime.now(clock).plusMinutes(1))) {
+            throw new BusinessRuleException("FUTURE_DATE", "La fecha y hora de la compra no puede ser futura");
+        }
+        return requested.withNano(0);
     }
 
     private Set<UUID> settled(UUID companyId, Purchase purchase) {
