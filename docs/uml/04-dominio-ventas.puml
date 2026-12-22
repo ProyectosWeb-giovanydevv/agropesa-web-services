@@ -1,5 +1,5 @@
-@startuml dominio-ventas
-title AgroPesa - Modelo de dominio: Ventas y fábrica
+@startuml sales-domain
+title AgroPesa - Domain model: Sales and factory
 skinparam shadowing false
 hide empty members
 
@@ -14,6 +14,8 @@ package sales.domain <<Rectangle>> {
     dateTime : LocalDateTime
     price : PricePerKg
     kilograms : Kilograms
+    carriedOverKilograms : Kilograms
+    carriedOverCost : BigDecimal
     notes : String
     status : RecordStatus
     + {static} register(...) : Sale
@@ -48,24 +50,26 @@ package sales.domain <<Rectangle>> {
     purchaseNumber : long
     purchaseDate : LocalDateTime
     kilograms : Kilograms
+    carryOver : boolean
   }
   interface SaleRepository <<Repository>>
 }
 
 Sale --> DestinationType
 Sale --> "1" SoldGrade
-Sale "1" *-- "0..*" SaleWeighing : weighings (opcional)
-Sale "1" *-- "0..*" SettledLot : lotes (solo FACTORY)
+Sale "1" *-- "0..*" SaleWeighing : weighings (optional)
+Sale "1" *-- "0..*" SettledLot : lots (FACTORY only)
 SaleRepository ..> Sale
 
 note right of SettledLot
-  Referencia a una PurchaseLine de pasa
-  (contexto compras) traducida por la ACL.
+  Reference to a factory-grade PurchaseLine
+  (purchases context) translated by the ACL,
+  or to the carry-over of an earlier sale.
 end note
 note bottom of Sale
-  Merma = lotKilograms - kilos vendidos
-  Merma % = merma / lotKilograms * 100
-  Reglas: GRADE_FACTORY_ONLY, LOTS_REQUIRED,
-  un lote se liquida una sola vez.
+  Shrinkage = lotKilograms - kilograms - carriedOverKilograms
+  Shrinkage % = shrinkage / lotKilograms * 100
+  Rules: GRADE_FACTORY_ONLY, LOTS_REQUIRED,
+  a lot is settled only once.
 end note
 @enduml

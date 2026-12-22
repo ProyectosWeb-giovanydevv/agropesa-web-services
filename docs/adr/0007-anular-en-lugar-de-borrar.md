@@ -1,20 +1,20 @@
-# 0007. Anular registros en lugar de borrarlos
+# 0007. Cancel records instead of deleting them
 
-- Estado: Aceptada
-- Fecha: 2026-12-04
+- Status: Accepted
+- Date: 2026-12-04
 
-## Contexto
+## Context
 
-Las compras y ventas son la base para pagar a agricultores y cobrar a compradores. Borrar una compra rompe la numeración, la trazabilidad de la merma y los reportes ya entregados.
+Purchases and sales are the basis for paying farmers and charging buyers. Deleting a purchase breaks the numbering, the traceability of the shrinkage and the reports that were already delivered.
 
-## Decisión
+## Decision
 
-- Compras y ventas se **anulan** con motivo y fecha (`status = CANCELLED`); no se borran.
-- Proveedores, compradores y fábricas se **dan de baja** y se pueden reactivar.
-- Los reportes y el stock ignoran lo anulado.
-- Una compra cuya pasa ya se vendió a fábrica no se puede corregir ni anular (`LOT_ALREADY_SOLD`); primero se anula la venta a fábrica.
+- Purchases and sales are **cancelled** with a reason and a date (`status = CANCELLED`); they are not deleted.
+- Suppliers, buyers and factories are **deactivated** and can be reactivated.
+- Reports and stock ignore cancelled records.
+- A purchase whose factory fruit has already been sold can be neither corrected nor cancelled (`LOT_ALREADY_SOLD`); the factory sale must be cancelled first.
 
-## Consecuencias
+## Consequences
 
-- La numeración es correlativa y sin huecos.
-- La base crece un poco más, sin impacto real para este volumen.
+- The numbering is sequential and has no gaps.
+- The database grows slightly more, with no real impact at this volume.

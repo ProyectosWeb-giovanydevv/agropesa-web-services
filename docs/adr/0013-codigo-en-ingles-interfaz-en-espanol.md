@@ -1,33 +1,34 @@
-# 0013. Código en inglés, interfaz en español
+# 0013. Code in English, user interface in Spanish
 
-- Estado: Aceptada
-- Fecha: 2026-12-04
+- Status: Accepted
+- Date: 2026-12-04
 
-## Contexto
+## Context
 
-La versión 1.0.0 tenía el código en español (`Compra`, `kilosTotales`, `/api/v1/compras`). El dueño del proyecto quiere
-un código profesional que cualquier programador pueda leer y que use el vocabulario estándar de las librerías y de la
-industria. Los usuarios del sistema, en cambio, son de un acopio en Perú y todo lo que leen debe estar en español.
+The project aims for professional code that any developer can read and that uses the standard vocabulary of its libraries
+and of the industry. The users of the system, however, work in a fruit buying business in Peru, and everything they read
+must be in Spanish.
 
-## Decisión
+## Decision
 
-- Todo el código va en inglés: paquete `pe.agropesa`, clases, métodos, variables, comentarios y Javadoc, rutas y
-  campos JSON de la API, códigos de error, tablas y columnas, variables de entorno y claves de `application*.properties`.
-- Todo lo que ve el usuario sigue en español: el `detail` de los errores, los textos de los reportes en JSON, PDF y
-  Excel, y la interfaz del frontend.
-- Vocabulario acordado con el frontend: `purchase`, `sale`, `grade` (calidad), `weighing` (pesa), `kilograms`,
-  `pricePerKg`, `containerType` `BOX`/`CRATE` (caja/jaba), `factoryDestination` (pasa), `lot` (lote),
-  `shrinkage` (merma), `cancel`/`CANCELLED` (anular), `supplier`/`buyer`/`factory`.
+- All the code is in English: the `pe.agropesa` package, classes, methods, variables, comments and Javadoc, API paths and
+  JSON fields, error codes, tables and columns, environment variables and the keys of `application*.properties`. The
+  project documentation is in English too.
+- Everything the user sees is in Spanish: the `detail` of the errors, the text of the JSON, PDF and Excel reports, and the
+  frontend interface.
+- Vocabulary agreed with the frontend, with the Spanish business term in parentheses: `purchase` (compra), `sale` (venta),
+  `grade` (calidad), `weighing` (pesa), `kilograms` (kilos), `pricePerKg` (precio por kg), `containerType` `BOX`/`CRATE`
+  (caja/jaba), `factoryDestination` (pasa), `lot` (lote), `shrinkage` (merma), `carryOver` (sobrante),
+  `cancel`/`CANCELLED` (anular), `supplier`/`buyer`/`factory` (proveedor/comprador/fábrica).
 
-## Alternativas consideradas
+## Alternatives considered
 
-- **Mantener el español**: más cercano al negocio, pero mezcla idiomas con Spring y Java y es menos legible para otros
-  programadores.
-- **Internacionalizar ya (i18n)**: se deja para más adelante; los textos al usuario están concentrados en las
-  excepciones de dominio y en `ReportService`, lo que facilita moverlos a `messages.properties` cuando haga falta.
+- **Code in Spanish**: closer to the business, but it mixes languages with Spring and Java and is harder to read for other
+  developers.
+- **Internationalization (i18n) from the start**: left for later. User-facing text is concentrated in the domain exceptions
+  and in `ReportService`, which makes it easier to move it to `messages.properties` when needed.
 
-## Consecuencias
+## Consequences
 
-- La v1.1.0 cambia todas las rutas y campos de la API (ver la tabla del final de `docs/API.md`). El frontend se adapta
-  una sola vez.
-- Las tablas se llaman distinto que en la 1.0.0: una base creada con la 1.0.0 no se migra; se empieza con una base nueva.
+- The API and the frontend share a single English vocabulary.
+- Developers need the vocabulary above to relate the code to the terms used by the business.

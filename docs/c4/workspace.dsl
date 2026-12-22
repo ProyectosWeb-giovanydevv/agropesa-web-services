@@ -1,10 +1,10 @@
 /*
- * AgroPesa - Modelo C4 (Structurizr DSL)
+ * AgroPesa - C4 model (Structurizr DSL)
  *
- * Ver:  docker run -it --rm -p 8081:8080 -v "$PWD/docs/c4:/usr/local/structurizr" structurizr/lite
- *       y abre http://localhost:8081
+ * View:  docker run -it --rm -p 8081:8080 -v "$PWD/docs/c4:/usr/local/structurizr" structurizr/lite
+ *        and open http://localhost:8081
  */
-workspace "AgroPesa" "Sistema de compras, ventas y merma para un negocio de acopio de maracuyá." {
+workspace "AgroPesa" "Purchases, sales and shrinkage system for a passion fruit buying business." {
 
     !identifiers hierarchical
 
@@ -13,110 +13,110 @@ workspace "AgroPesa" "Sistema de compras, ventas y merma para un negocio de acop
             "structurizr.groupSeparator" "/"
         }
 
-        administrador = person "Administrador" "Dueño o encargado del acopio. Registra compras, ventas, precios y revisa reportes." "Usuario"
-        agricultor = person "Agricultor (proveedor)" "Vende su fruta al acopio. Recibe la liquidación de su compra en PDF o impresa." "Externo"
-        comprador = person "Comprador" "Compra la fruta de Primera." "Externo"
-        fabrica = person "Fábrica" "Compra la pasa los sábados y la vuelve a pesar." "Externo"
+        administrator = person "Administrator" "Owner or manager of the business. Records purchases, sales and prices, and reviews reports." "User"
+        farmer = person "Farmer (supplier)" "Sells fruit to the business. Receives the purchase settlement as a PDF or on paper." "External"
+        buyer = person "Buyer" "Buys first-grade fruit." "External"
+        factory = person "Factory" "Buys factory-grade fruit on Saturdays and weighs it again." "External"
 
-        google = softwareSystem "Google Identity" "Inicio de sesión con cuenta de Google (OAuth 2.0 / OpenID Connect, ID token + JWKS)." "Externo"
-        ghcr = softwareSystem "GitHub Actions y GHCR" "Integración continua y registro de imágenes Docker." "Externo"
+        google = softwareSystem "Google Identity" "Sign-in with a Google account (OAuth 2.0 / OpenID Connect, ID token + JWKS)." "External"
+        ghcr = softwareSystem "GitHub Actions and GHCR" "Continuous integration and Docker image registry." "External"
 
-        agropesa = softwareSystem "AgroPesa" "Registra compras pesa por pesa, ventas, venta de pasa a fábrica con merma, precios y reportes." {
+        agropesa = softwareSystem "AgroPesa" "Records purchases weighing by weighing, sales, factory sales with shrinkage, prices and reports." {
 
-            spa = container "Aplicación web" "Interfaz del administrador: inicio, compras, ventas, fábrica, precios y reportes." "Angular, TypeScript, Nginx" "Navegador"
+            spa = container "Web application" "Administrator interface: dashboard, purchases, sales, factory, prices and reports." "Angular, TypeScript, Nginx" "Browser"
 
-            api = container "API AgroPesa" "API REST. Monolito modular con un módulo por contexto delimitado." "Java 25, Spring Boot 4" {
-                group "Núcleo" {
-                    security = component "Seguridad" "Valida el JWT, extrae companyId (tenant), CORS y errores RFC 9457." "Spring Security, OAuth2 Resource Server"
+            api = container "AgroPesa API" "REST API. Modular monolith with one module per bounded context." "Java 25, Spring Boot 4" {
+                group "Core" {
+                    security = component "Security" "Validates the JWT, extracts companyId (tenant), and handles CORS and RFC 9457 errors." "Spring Security, OAuth2 Resource Server"
                 }
-                group "Contextos" {
-                    accounts = component "Cuentas" "Empresa (RUC, logo), cuenta del administrador, login con correo y con Google." "Módulo"
-                    partners = component "Socios" "Proveedores, compradores y fábricas. Dar de baja y reactivar." "Módulo"
-                    catalog = component "Catálogo y precios" "Productos, calidades y precios de compra con historial." "Módulo"
-                    purchases = component "Compras" "Compra con líneas por calidad y pesajes (caja o jaba). Lotes de pasa." "Módulo"
-                    sales = component "Ventas y fábrica" "Ventas a compradores y a fábrica, liquidación de lotes y merma." "Módulo"
-                    inventory = component "Inventario" "Stock por calidad y merma manual." "Módulo"
-                    reports = component "Reportes" "Inicio (dashboard) y reportes en JSON, PDF y Excel." "Módulo, OpenPDF, Apache POI"
+                group "Contexts" {
+                    accounts = component "Accounts" "Company (RUC, logo), administrator account, email and Google sign-in." "Module"
+                    partners = component "Partners" "Suppliers, buyers and factories. Deactivation and reactivation." "Module"
+                    catalog = component "Catalog and prices" "Products, grades and purchase prices with history." "Module"
+                    purchases = component "Purchases" "Purchases with lines per grade and weighings (box or crate). Factory fruit lots." "Module"
+                    sales = component "Sales and factory" "Sales to buyers and factories, lot settlement, shrinkage and carry-over." "Module"
+                    inventory = component "Inventory" "Stock per grade and manual shrinkage." "Module"
+                    reports = component "Reports" "Dashboard and reports as JSON, PDF and Excel." "Module, OpenPDF, Apache POI"
                 }
-                group "Anticorrupción" {
-                    googleAcl = component "GoogleIdentityAcl" "Verifica el ID token de Google y lo traduce a ExternalIdentity." "Adaptador ACL"
+                group "Anti-corruption" {
+                    googleAcl = component "GoogleIdentityAcl" "Verifies the Google ID token and translates it into ExternalIdentity." "ACL adapter"
                 }
             }
 
-            db = container "Base de datos" "Empresas, cuentas, socios, catálogo, compras, ventas y merma. Tablas creadas por Hibernate." "PostgreSQL 17" "Base de datos"
+            db = container "Database" "Companies, accounts, partners, catalog, purchases, sales and shrinkage. Tables created by Hibernate." "PostgreSQL 17" "Database"
         }
 
-        # Personas
-        administrador -> agropesa.spa "Usa" "HTTPS"
-        agropesa.spa -> agropesa.api "Llama a" "JSON/HTTPS, Bearer JWT"
-        agropesa.spa -> google "Obtiene el ID token" "Google Identity Services"
-        administrador -> agricultor "Entrega la liquidación (PDF o impresa)"
-        agricultor -> administrador "Vende fruta"
-        administrador -> comprador "Vende Primera"
-        administrador -> fabrica "Vende pasa"
+        # People
+        administrator -> agropesa.spa "Uses" "HTTPS"
+        agropesa.spa -> agropesa.api "Calls" "JSON/HTTPS, Bearer JWT"
+        agropesa.spa -> google "Obtains the ID token" "Google Identity Services"
+        administrator -> farmer "Delivers the settlement (PDF or paper)"
+        farmer -> administrator "Sells fruit"
+        administrator -> buyer "Sells first-grade fruit"
+        administrator -> factory "Sells factory-grade fruit"
 
-        # Dentro de la API
-        agropesa.spa -> agropesa.api.security "Envía el token"
-        agropesa.api.security -> agropesa.api.accounts "Identifica la empresa"
-        agropesa.api.accounts -> agropesa.api.googleAcl "Verifica identidad externa" "Puerto ExternalIdentityVerifier"
-        agropesa.api.googleAcl -> google "Descarga las claves públicas (JWKS)" "HTTPS"
-        agropesa.api.accounts -> agropesa.api.catalog "Publica CompanyRegistered" "Evento de dominio"
-        agropesa.api.purchases -> agropesa.api.partners "Consulta proveedores" "ACL / Open Host Service"
-        agropesa.api.purchases -> agropesa.api.catalog "Consulta calidades y precio vigente" "ACL / Open Host Service"
-        agropesa.api.purchases -> agropesa.api.sales "Pregunta qué lotes ya se vendieron" "Puerto SettledLots"
-        agropesa.api.sales -> agropesa.api.partners "Consulta compradores y fábricas" "ACL"
-        agropesa.api.sales -> agropesa.api.purchases "Obtiene los lotes de pasa" "ACL"
-        agropesa.api.sales -> agropesa.api.inventory "Verifica stock disponible" "Puerto Stock"
-        agropesa.api.inventory -> agropesa.api.purchases "Kilos comprados por calidad" "ACL"
-        agropesa.api.inventory -> agropesa.api.sales "Kilos vendidos y lotes liquidados" "ACL"
-        agropesa.api.reports -> agropesa.api.purchases "Lee compras"
-        agropesa.api.reports -> agropesa.api.sales "Lee ventas y merma"
-        agropesa.api.reports -> agropesa.api.inventory "Lee stock"
-        agropesa.api.reports -> agropesa.api.catalog "Lee precios"
-        agropesa.api.reports -> agropesa.api.accounts "Obtiene el membrete y el logo"
+        # Inside the API
+        agropesa.spa -> agropesa.api.security "Sends the token"
+        agropesa.api.security -> agropesa.api.accounts "Identifies the company"
+        agropesa.api.accounts -> agropesa.api.googleAcl "Verifies the external identity" "ExternalIdentityVerifier port"
+        agropesa.api.googleAcl -> google "Downloads the public keys (JWKS)" "HTTPS"
+        agropesa.api.accounts -> agropesa.api.catalog "Publishes CompanyRegistered" "Domain event"
+        agropesa.api.purchases -> agropesa.api.partners "Queries suppliers" "ACL / Open Host Service"
+        agropesa.api.purchases -> agropesa.api.catalog "Queries grades and the price in force" "ACL / Open Host Service"
+        agropesa.api.purchases -> agropesa.api.sales "Asks which lots have already been sold" "SettledLots port"
+        agropesa.api.sales -> agropesa.api.partners "Queries buyers and factories" "ACL"
+        agropesa.api.sales -> agropesa.api.purchases "Obtains the factory fruit lots" "ACL"
+        agropesa.api.sales -> agropesa.api.inventory "Checks the available stock" "Stock port"
+        agropesa.api.inventory -> agropesa.api.purchases "Purchased kilograms per grade" "ACL"
+        agropesa.api.inventory -> agropesa.api.sales "Sold kilograms and settled lots" "ACL"
+        agropesa.api.reports -> agropesa.api.purchases "Reads purchases"
+        agropesa.api.reports -> agropesa.api.sales "Reads sales and shrinkage"
+        agropesa.api.reports -> agropesa.api.inventory "Reads stock"
+        agropesa.api.reports -> agropesa.api.catalog "Reads prices"
+        agropesa.api.reports -> agropesa.api.accounts "Obtains the letterhead and logo"
 
-        agropesa.api.accounts -> agropesa.db "Lee y escribe" "JPA/JDBC"
-        agropesa.api.partners -> agropesa.db "Lee y escribe" "JPA/JDBC"
-        agropesa.api.catalog -> agropesa.db "Lee y escribe" "JPA/JDBC"
-        agropesa.api.purchases -> agropesa.db "Lee y escribe" "JPA/JDBC"
-        agropesa.api.sales -> agropesa.db "Lee y escribe" "JPA/JDBC"
-        agropesa.api.inventory -> agropesa.db "Lee y escribe" "JPA/JDBC"
+        agropesa.api.accounts -> agropesa.db "Reads and writes" "JPA/JDBC"
+        agropesa.api.partners -> agropesa.db "Reads and writes" "JPA/JDBC"
+        agropesa.api.catalog -> agropesa.db "Reads and writes" "JPA/JDBC"
+        agropesa.api.purchases -> agropesa.db "Reads and writes" "JPA/JDBC"
+        agropesa.api.sales -> agropesa.db "Reads and writes" "JPA/JDBC"
+        agropesa.api.inventory -> agropesa.db "Reads and writes" "JPA/JDBC"
 
-        ghcr -> agropesa.api "Construye, prueba y publica la imagen"
+        ghcr -> agropesa.api "Builds, tests and publishes the image"
 
-        produccion = deploymentEnvironment "Producción" {
-            deploymentNode "VPS" "Servidor Linux pequeño (2 GB RAM)" "Ubuntu, Docker Engine" {
-                deploymentNode "Proxy" "" "Caddy o Nginx con HTTPS (Let's Encrypt)" {
-                    spaInstancia = containerInstance agropesa.spa
+        production = deploymentEnvironment "Production" {
+            deploymentNode "VPS" "Small Linux server (2 GB RAM)" "Ubuntu, Docker Engine" {
+                deploymentNode "Proxy" "" "Caddy or Nginx with HTTPS (Let's Encrypt)" {
+                    spaInstance = containerInstance agropesa.spa
                 }
-                deploymentNode "Contenedor backend" "" "Docker, eclipse-temurin:25-jre" {
-                    apiInstancia = containerInstance agropesa.api
+                deploymentNode "Backend container" "" "Docker, eclipse-temurin:25-jre" {
+                    apiInstance = containerInstance agropesa.api
                 }
-                deploymentNode "Contenedor db" "" "Docker, postgres:17-alpine, volumen datos-postgres" {
-                    dbInstancia = containerInstance agropesa.db
+                deploymentNode "Database container" "" "Docker, postgres:17-alpine, postgres-data volume" {
+                    dbInstance = containerInstance agropesa.db
                 }
             }
         }
     }
 
     views {
-        systemContext agropesa "Contexto" "Quién usa AgroPesa y con qué sistemas externos se relaciona." {
+        systemContext agropesa "Context" "Who uses AgroPesa and which external systems it interacts with." {
             include *
-            include agricultor comprador fabrica
+            include farmer buyer factory
             autoLayout lr
         }
 
-        container agropesa "Contenedores" "Aplicación web, API y base de datos." {
+        container agropesa "Containers" "Web application, API and database." {
             include *
             autoLayout lr
         }
 
-        component agropesa.api "Componentes" "Módulos del monolito modular y cómo se integran." {
+        component agropesa.api "Components" "Modules of the modular monolith and how they integrate." {
             include *
             autoLayout tb
         }
 
-        deployment agropesa produccion "Despliegue" "Despliegue recomendado con docker compose en un VPS." {
+        deployment agropesa production "Deployment" "Recommended deployment with Docker Compose on a VPS." {
             include *
             autoLayout lr
         }
@@ -130,7 +130,7 @@ workspace "AgroPesa" "Sistema de compras, ventas y merma para un negocio de acop
                 background #4B1D52
                 color #ffffff
             }
-            element "Externo" {
+            element "External" {
                 background #8A7F8D
                 color #ffffff
             }
@@ -146,10 +146,10 @@ workspace "AgroPesa" "Sistema de compras, ventas y merma para un negocio de acop
                 background #F6C324
                 color #2B1030
             }
-            element "Navegador" {
+            element "Browser" {
                 shape WebBrowser
             }
-            element "Base de datos" {
+            element "Database" {
                 shape Cylinder
                 background #3F7D20
             }

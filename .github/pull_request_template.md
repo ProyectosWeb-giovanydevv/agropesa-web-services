@@ -1,14 +1,14 @@
-## ¿Qué cambia?
+## What changes?
 
-<!-- Describe el cambio en una o dos frases. -->
+<!-- Describe the change in one or two sentences. -->
 
-## ¿Por qué?
+## Why?
 
-<!-- Problema que resuelve o funcionalidad que agrega. Enlaza el issue si existe: Closes #12 -->
+<!-- The problem it solves or the feature it adds. Link the issue if there is one: Closes #12 -->
 
-## ¿Cómo se probó?
+## How was it tested?
 
-- [ ] `./mvnw verify` pasa en local
-- [ ] Agregué o actualicé tests
-- [ ] Si cambia la base de datos, revisé que la entidad JPA (`@Entity`) tenga los cambios y que la app arranque sobre una base existente
-- [ ] Si cambia la API, actualicé `docs/API.md` y el `CHANGELOG.md`
+- [ ] `./mvnw verify` passes locally
+- [ ] I added or updated tests
+- [ ] If the database changes, I checked that the JPA entity (`@Entity`) includes the changes and that the application starts on an existing database
+- [ ] If the API changes, I updated `docs/API.md` and `CHANGELOG.md`

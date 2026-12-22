@@ -1,24 +1,24 @@
-# Política de seguridad
+# Security Policy
 
-## Versiones con soporte
+## Supported versions
 
-| Versión | Soporte |
+| Version | Supported |
 |---|---|
-| 1.0.x | Sí |
+| 1.0.x | Yes |
 
-## Reportar una vulnerabilidad
+## Reporting a vulnerability
 
-No abras un issue público. Escribe al mantenedor por mensaje privado en GitHub (o usa *Security → Report a vulnerability* del repositorio) con:
+Do not open a public issue. Contact the maintainer through a private message on GitHub (or use *Security → Report a vulnerability* in the repository) and include:
 
-- qué encontraste y cómo reproducirlo,
-- qué datos o funciones afecta.
+- what you found and how to reproduce it,
+- which data or features are affected.
 
-Recibirás respuesta en un plazo de 7 días.
+You will receive a response within 7 days.
 
-## Buenas prácticas al desplegar
+## Deployment best practices
 
-- Cambia `JWT_SECRET` (mínimo 32 caracteres aleatorios) y `DB_PASSWORD`; nunca subas el archivo `.env`.
-- Sirve la API solo por HTTPS y limita `CORS_ALLOWED_ORIGINS` al dominio del frontend.
-- Deja `SWAGGER_ENABLED=false` en producción.
-- No expongas el puerto de PostgreSQL a internet.
-- Programa respaldos diarios de la base de datos y prueba restaurarlos.
+- Change `JWT_SECRET` (at least 32 random characters) and `DB_PASSWORD`, and never commit the `.env` file.
+- Serve the API over HTTPS only, and restrict `CORS_ALLOWED_ORIGINS` to the frontend domain.
+- Keep `SWAGGER_ENABLED=false` in production.
+- Do not expose the PostgreSQL port to the internet.
+- Schedule daily database backups and test restoring them.

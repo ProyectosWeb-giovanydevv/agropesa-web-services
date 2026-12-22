@@ -1,5 +1,5 @@
-@startuml dominio-compras
-title AgroPesa - Modelo de dominio: Compras
+@startuml purchases-domain
+title AgroPesa - Domain model: Purchases
 skinparam shadowing false
 hide empty members
 
@@ -40,10 +40,9 @@ package purchases.domain <<Rectangle>> {
     cancellationReason : String
     + {static} register(...) : Purchase
     + {static} restore(...) : Purchase
-    + correct(supplierId, lines, notes, settledLots)
+    + correct(supplierId, dateTime, lines, notes, settledLots)
     + cancel(reason, now, settledLots)
     + totalKilograms() : Kilograms
-    + kilograms(ContainerType) : Kilograms
     + totalAmount() : Money
     + weighingCount() : int
   }
@@ -88,15 +87,15 @@ Purchase --> RecordStatus
 PurchaseRepository ..> Purchase
 
 note right of PurchaseLine
-  Una línea por calidad (Primera, Pasa...).
-  Si la calidad tiene factoryDestination = true,
-  la línea es un LOTE de pasa para fábrica.
+  One line per grade (first grade, factory grade...).
+  If the grade has factoryDestination = true,
+  the line is a LOT of factory fruit.
 end note
 note bottom of Purchase
-  Reglas:
-  - al menos una línea con pesas
-  - kilos > 0 y envases >= 1 en cada pesa
-  - no se corrige ni anula si algún lote
-    ya se vendió a fábrica (LOT_ALREADY_SOLD)
+  Rules:
+  - at least one line with weighings
+  - kilograms > 0 in every weighing
+  - cannot be corrected or cancelled if a lot
+    has already been sold (LOT_ALREADY_SOLD)
 end note
 @enduml

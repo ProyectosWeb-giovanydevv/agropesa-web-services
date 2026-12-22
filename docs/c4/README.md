@@ -1,22 +1,20 @@
-# Modelo C4 (Structurizr DSL)
+# C4 model (Structurizr DSL)
 
-[workspace.dsl](workspace.dsl) describe AgroPesa en los niveles del [modelo C4](https://c4model.com):
+[workspace.dsl](workspace.dsl) describes AgroPesa at the levels of the [C4 model](https://c4model.com):
 
-| Vista | Qué muestra |
+| View | What it shows |
 |---|---|
-| Contexto | Administrador, agricultores, compradores, fábrica, Google Identity y GitHub |
-| Contenedores | Aplicación web (Angular), API (Spring Boot) y PostgreSQL |
-| Componentes | Los módulos del monolito modular y cómo se integran (ACL, puertos, evento) |
-| Despliegue | VPS con docker compose, proxy con HTTPS, backend y base de datos |
+| Context | Administrator, farmers, buyers, factory, Google Identity and GitHub |
+| Containers | Web application (Angular), API (Spring Boot) and PostgreSQL |
+| Components | The modules of the modular monolith and how they integrate (ACLs, ports, event) |
+| Deployment | VPS with Docker Compose, HTTPS proxy, backend and database |
 
-## Cómo verlo
+## How to view it
 
-Con Docker, desde la raíz del backend:
+With Docker, from the backend root:
 
 ```bash
 docker run -it --rm -p 8081:8080 -v "$PWD/docs/c4:/usr/local/structurizr" structurizr/lite
 ```
 
-Abre http://localhost:8081. También puedes pegar el archivo en https://structurizr.com/dsl.
-
-El archivo se validó con el parser oficial `structurizr-dsl`.
+Open http://localhost:8081. You can also paste the file into https://structurizr.com/dsl.

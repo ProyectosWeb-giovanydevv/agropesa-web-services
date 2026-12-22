@@ -1,16 +1,16 @@
 ---
-name: Reportar un error
-about: Algo no funciona como debería
+name: Report a bug
+about: Something does not work as expected
 labels: bug
 ---
 
-**Qué pasó**
+**What happened**
 
-**Qué esperabas que pasara**
+**What you expected to happen**
 
-**Pasos para reproducirlo**
+**Steps to reproduce**
 
 1.
 2.
 
-**Respuesta de la API** (código HTTP y campo `codigo` del error, si hay)
+**API response** (HTTP status and the `code` field of the error, if any)

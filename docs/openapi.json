@@ -3,7 +3,7 @@
   "info": {
     "title": "AgroPesa API",
     "description": "Purchases with weighings, sales, factory sales with shrinkage, inventory by grade, prices and PDF/Excel reports.",
-    "version": "v1"
+    "version": "1.0.0"
   },
   "servers": [
     {
@@ -124,7 +124,7 @@
         "tags": [
           "Sales to buyers"
         ],
-        "summary": "Correct a sale (keeps its number, date and time)",
+        "summary": "Correct a sale (keeps its number; without dateTime keeps its date and time)",
         "operationId": "correct",
         "parameters": [
           {
@@ -394,7 +394,7 @@
         "tags": [
           "Factory: sales and shrinkage"
         ],
-        "summary": "Correct a sale (keeps its number, date and time)",
+        "summary": "Correct a sale (keeps its number; without dateTime keeps its date and time)",
         "operationId": "correct_2",
         "parameters": [
           {
@@ -851,7 +851,7 @@
         "tags": [
           "Sales to buyers"
         ],
-        "summary": "Register a sale. The server sets the date and time; total = kilograms \u00d7 price. When weighings are sent, the kilograms are their sum.",
+        "summary": "Register a sale. Without dateTime the server sets the date and time; total = kilograms × price. When weighings are sent, the kilograms are their sum.",
         "operationId": "register_1",
         "requestBody": {
           "content": {
@@ -882,7 +882,7 @@
         "tags": [
           "Sales to buyers"
         ],
-        "summary": "Cancel (for factory sales, its lots become pending again)",
+        "summary": "Cancel (for factory sales, its lots become pending again; not allowed when its carry-over was already used by another sale)",
         "operationId": "cancel",
         "parameters": [
           {
@@ -1489,7 +1489,7 @@
         "tags": [
           "Factory: sales and shrinkage"
         ],
-        "summary": "Register a sale. The server sets the date and time; total = kilograms \u00d7 price. When weighings are sent, the kilograms are their sum.",
+        "summary": "Register a sale. Without dateTime the server sets the date and time; total = kilograms × price. When weighings are sent, the kilograms are their sum.",
         "operationId": "register_3",
         "requestBody": {
           "content": {
@@ -1520,7 +1520,7 @@
         "tags": [
           "Factory: sales and shrinkage"
         ],
-        "summary": "Cancel (for factory sales, its lots become pending again)",
+        "summary": "Cancel (for factory sales, its lots become pending again; not allowed when its carry-over was already used by another sale)",
         "operationId": "cancel_3",
         "parameters": [
           {
@@ -2428,10 +2428,18 @@
           "settleAllPending": {
             "type": "boolean"
           },
+          "carriedOverKilograms": {
+            "type": "number",
+            "minimum": 0
+          },
           "notes": {
             "type": "string",
             "maxLength": 500,
             "minLength": 0
+          },
+          "dateTime": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -2487,6 +2495,9 @@
           },
           "kilograms": {
             "type": "number"
+          },
+          "carryOver": {
+            "type": "boolean"
           }
         }
       },
@@ -2564,6 +2575,12 @@
           },
           "lotKilograms": {
             "type": "number"
+          },
+          "carriedOverKilograms": {
+            "type": "number"
+          },
+          "editable": {
+            "type": "boolean"
           },
           "shrinkageKilograms": {
             "type": "number"
@@ -2654,6 +2671,10 @@
           "productId": {
             "type": "string",
             "format": "uuid"
+          },
+          "dateTime": {
+            "type": "string",
+            "format": "date-time"
           },
           "notes": {
             "type": "string",
@@ -3066,6 +3087,9 @@
           "soldKilograms": {
             "type": "number"
           },
+          "carriedOverKilograms": {
+            "type": "number"
+          },
           "shrinkageKilograms": {
             "type": "number"
           },
@@ -3384,6 +3408,9 @@
           "daysInStock": {
             "type": "integer",
             "format": "int64"
+          },
+          "carryOver": {
+            "type": "boolean"
           }
         }
       },

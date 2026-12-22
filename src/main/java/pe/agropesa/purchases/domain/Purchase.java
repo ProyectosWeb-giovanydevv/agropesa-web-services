@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import pe.agropesa.shared.domain.BusinessRuleException;
-import pe.agropesa.shared.domain.ContainerType;
 import pe.agropesa.shared.domain.Guard;
 import pe.agropesa.shared.domain.Kilograms;
 import pe.agropesa.shared.domain.Money;
@@ -121,11 +120,6 @@ public class Purchase {
     /** @return total weight of every line */
     public Kilograms totalKilograms() {
         return lines.stream().map(PurchaseLine::kilograms).reduce(Kilograms.ZERO, Kilograms::plus);
-    }
-
-    /** @return weight weighed in one container type */
-    public Kilograms kilograms(ContainerType containerType) {
-        return lines.stream().map(line -> line.kilograms(containerType)).reduce(Kilograms.ZERO, Kilograms::plus);
     }
 
     /** @return sum of the subtotals of every grade */

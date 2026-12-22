@@ -1,11 +1,11 @@
 ---
-name: Proponer una mejora
-about: Nueva funcionalidad o cambio
+name: Suggest an improvement
+about: New feature or change
 labels: enhancement
 ---
 
-**Problema del negocio que resuelve**
+**Business problem it solves**
 
-**Propuesta**
+**Proposal**
 
-**Alternativas consideradas**
+**Alternatives considered**

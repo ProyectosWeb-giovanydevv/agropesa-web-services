@@ -7,7 +7,7 @@ COPY mvnw pom.xml ./
 RUN chmod +x mvnw && ./mvnw -B -q dependency:go-offline
 COPY src/ src/
 RUN ./mvnw -B -q package -DskipTests \
-    && java -Djarmode=tools -jar target/agropesa-api-1.1.0.jar extract --layers --launcher --destination target/extracted
+    && java -Djarmode=tools -jar target/agropesa-api-1.0.0.jar extract --layers --launcher --destination target/extracted
 
 # ---------- Stage 2: small image with the JRE only ----------
 FROM eclipse-temurin:25-jre
