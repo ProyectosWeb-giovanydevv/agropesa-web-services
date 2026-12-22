@@ -1,27 +1,27 @@
-# 0003. Clean Architecture y DDD táctico por módulo
+# 0003. Clean Architecture and tactical DDD per module
 
-- Estado: Aceptada
-- Fecha: 2026-12-04
+- Status: Accepted
+- Date: 2026-12-04
 
-## Contexto
+## Context
 
-Las reglas del negocio son el valor del sistema: kilos nunca negativos, la merma se calcula contra los lotes comprados, una compra con pasa vendida ya no se toca, el RUC debe ser válido. Si esas reglas viven en controladores o en entidades JPA, se duplican y se rompen.
+The business rules are the value of the system: kilograms are never negative, shrinkage is calculated against the purchased lots, a purchase whose factory fruit was sold can no longer be changed, the RUC must be valid. If those rules live in controllers or JPA entities, they get duplicated and break.
 
-## Decisión
+## Decision
 
-Cada módulo tiene tres capas:
+Each module has three layers:
 
-- `domain`: agregados (`Purchase`, `Sale`, `Partner`, `Company`…), entidades (`PurchaseLine`), objetos de valor (`Kilograms`, `Money`, `Ruc`, `Weighing`…), eventos y puertos de repositorio. Java puro.
-- `application`: casos de uso, comandos, DTO y puertos hacia otros módulos.
-- `infrastructure`: JPA (entidades separadas del dominio, patrón Data Mapper), REST y adaptadores.
+- `domain`: aggregates (`Purchase`, `Sale`, `Partner`, `Company`…), entities (`PurchaseLine`), value objects (`Kilograms`, `Money`, `Ruc`, `Weighing`…), events and repository ports. Plain Java.
+- `application`: use cases, commands, DTOs and ports to other modules.
+- `infrastructure`: JPA (entities separate from the domain, Data Mapper pattern), REST and adapters.
 
-Los agregados se crean con métodos de fábrica (`Purchase.registrar`) y se reconstruyen desde la base con `restore`, sin pasar por las validaciones de creación.
+Aggregates are created with factory methods (`Purchase.register`) and rebuilt from the database with `restore`.
 
-## Alternativas consideradas
+## Alternatives considered
 
-- **Usar entidades JPA como modelo de dominio**: menos código, pero el dominio queda atado a Hibernate (constructores vacíos, setters, proxies).
+- **Using JPA entities as the domain model**: less code, but the domain becomes tied to Hibernate (empty constructors, setters, proxies).
 
-## Consecuencias
+## Consequences
 
-- Las reglas se prueban con tests unitarios sin Spring (rápidos).
-- Hay más clases (entidad JPA + mapeo) por agregado. Es el precio de un dominio limpio.
+- The rules are covered by fast unit tests that do not need Spring.
+- There are more classes per aggregate (JPA entity + mapping). That is the price of a clean domain.

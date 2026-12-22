@@ -1,25 +1,25 @@
-# 0009. Reportes con Strategy sobre OpenPDF y Apache POI
+# 0009. Reports with the Strategy pattern on OpenPDF and Apache POI
 
-- Estado: Aceptada
-- Fecha: 2026-12-04
+- Status: Accepted
+- Date: 2026-12-04
 
-## Contexto
+## Context
 
-Se necesitan los mismos reportes en pantalla (JSON), PDF y Excel, con el logo y los datos de la empresa y un diseño a color.
+The same reports are needed on screen (JSON), in PDF and in Excel, with the company logo and details and a color design.
 
-## Decisión
+## Decision
 
-- `ReportService` arma un modelo neutral, `ReportDocument` (membrete, indicadores, secciones con columnas tipadas), usando `SectionBuilder`.
-- Cada formato es una **estrategia** (`ReportExporter`): `PdfReportExporter` con **OpenPDF** y `ExcelReportExporter` con **Apache POI**. `ReportExporters` elige la estrategia según `formato`.
-- La paleta (morado, amarillo y verde maracuyá) vive en `Estilo`.
-- En Excel los totales son fórmulas `SUM` para que el usuario pueda editar.
+- `ReportService` builds a neutral model, `ReportDocument` (letterhead, indicators, sections with typed columns), using `SectionBuilder`.
+- Each format is a **strategy** (`ReportExporter`): `PdfReportExporter` with **OpenPDF** and `ExcelReportExporter` with **Apache POI**. `ReportExporters` selects the strategy from the `format` parameter.
+- The color palette (passion fruit purple, yellow and green) lives in `ReportStyle`.
+- In Excel, totals are `SUM` formulas so that the user can edit the file.
 
-## Alternativas consideradas
+## Alternatives considered
 
-- **JasperReports**: potente pero pesado y con plantillas XML aparte.
-- **HTML a PDF**: más fácil de diseñar, pero suma un motor de renderizado.
+- **JasperReports**: powerful, but heavy and based on separate XML templates.
+- **HTML to PDF**: easier to design, but it adds a rendering engine.
 
-## Consecuencias
+## Consequences
 
-- Un formato nuevo (por ejemplo CSV) es una clase más, sin tocar los reportes.
-- Ambas librerías son de licencia libre (LGPL/MPL y Apache 2.0).
+- A new format (for example CSV) is one more class, with no changes to the reports.
+- Both libraries have free licenses (LGPL/MPL and Apache 2.0).

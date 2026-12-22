@@ -1,18 +1,18 @@
-# 0012. Dinero y kilos como objetos de valor con BigDecimal
+# 0012. Money and kilograms as value objects with BigDecimal
 
-- Estado: Aceptada
-- Fecha: 2026-12-04
+- Status: Accepted
+- Date: 2026-12-04
 
-## Contexto
+## Context
 
-Un error de redondeo en la liquidación de un agricultor es dinero real. Con `double`, `0.1 + 0.2` no es `0.3`.
+A rounding error in a farmer's settlement is real money. With `double`, `0.1 + 0.2` is not `0.3`.
 
-## Decisión
+## Decision
 
-- `Kilograms` (2 decimales, nunca negativo, con un máximo razonable), `Money` (soles, 2 decimales, `HALF_UP`) y `PricePerKg` (4 decimales) son objetos de valor inmutables sobre `BigDecimal`.
-- `PricePerKg.por(Kilograms)` devuelve `Money`: la multiplicación está en un solo lugar.
+- `Kilograms` (2 decimals, never negative, with a reasonable maximum), `Money` (soles, 2 decimals, `HALF_UP`) and `PricePerKg` (4 decimals) are immutable value objects on top of `BigDecimal`.
+- `PricePerKg.times(Kilograms)` returns `Money`: the multiplication lives in a single place.
 
-## Consecuencias
+## Consequences
 
-- Los totales cuadran entre pantalla, PDF y Excel.
-- Las reglas (no negativos) se validan una sola vez, al crear el valor.
+- Totals match on screen, in PDF and in Excel.
+- The rules (no negative values) are validated only once, when the value is created.

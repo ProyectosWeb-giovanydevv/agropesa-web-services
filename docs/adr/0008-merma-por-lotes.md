@@ -1,24 +1,26 @@
-# 0008. La pasa se controla por lotes para medir la merma
+# 0008. Track factory fruit by lots to measure shrinkage
 
-- Estado: Aceptada
-- Fecha: 2026-12-04
+- Status: Accepted
+- Date: 2026-12-04
 
-## Contexto
+## Context
 
-La pasa (fruta de segunda) se compra durante la semana y se vende a la fábrica los sábados, después de volver a pesarla. La diferencia es la merma. El negocio quiere saber cuánto se perdió y cuántos días estuvo guardada.
+Factory fruit (second grade, known as *pasa*) is purchased during the week and sold to the factory on Saturdays, after being weighed again. The difference is the shrinkage. The business wants to know how much was lost and how many days the fruit was stored.
 
-## Decisión
+## Decision
 
-- Cada línea de compra de una calidad con `factoryDestination = true` es un **lote**.
-- La venta a fábrica indica qué lotes liquida (o todos los pendientes) y los kilos de la nueva pesada.
-- La merma se calcula en el agregado `Sale`: `kilograms de los lotes − kilograms vendidos`, su porcentaje y los días desde el primer recojo y en promedio.
-- Lo que no pasa por fábrica se puede registrar como merma manual en inventario.
+- Each purchase line of a grade with `factoryDestination = true` is a **lot**.
+- A factory sale states which lots it settles (or all the pending ones) and the kilograms of the new weighing.
+- Fruit that is not delivered can be **carried over** to the next delivery: it becomes a pending lot again, at its proportional cost, and is not counted as shrinkage.
+- The `Sale` aggregate calculates the shrinkage (`lot kilograms − kilograms sold − kilograms carried over`), its percentage, and the days in stock (since the first pickup and on average).
+- Losses outside factory sales can be recorded as manual shrinkage in the inventory.
 
-## Alternativas consideradas
+## Alternatives considered
 
-- **Stock agregado sin lotes**: más simple, pero no permite saber de qué compras salió la merma ni cuántos días se guardó la fruta.
+- **Aggregate stock without lots**: simpler, but it cannot tell which purchases the shrinkage came from or how many days the fruit was stored.
 
-## Consecuencias
+## Consequences
 
-- El reporte de fábrica muestra merma por semana y por venta.
-- Un lote solo puede venderse una vez.
+- The factory report shows the shrinkage of each sale, and the general summary shows it week by week.
+- A lot can only be sold once.
+- A sale whose carry-over has already been sold can be neither corrected nor cancelled (`CARRY_OVER_ALREADY_SOLD`).

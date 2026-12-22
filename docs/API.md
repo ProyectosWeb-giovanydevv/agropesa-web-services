@@ -1,27 +1,28 @@
-# Contrato de la API · AgroPesa v1.1.0
+# API contract · AgroPesa v1.0.0
 
-Documento para el frontend (Angular). La especificación completa y siempre actualizada está en **Swagger UI**
-(`http://localhost:8080/swagger-ui.html`) y en [`openapi.json`](openapi.json), que sirve para generar clientes
-TypeScript con `openapi-generator` u `orval`.
+Reference for the frontend (Angular). The complete, always up-to-date specification is available in **Swagger UI**
+(`http://localhost:8080/swagger-ui.html`) and in [`openapi.json`](openapi.json), which can be used to generate TypeScript
+clients with `openapi-generator` or `orval`.
 
-> **v1.1.0: todo el código está en inglés** (rutas, campos JSON, enums, códigos de error). Los textos que ve el
-> usuario siguen en español: `detail` de los errores, títulos y columnas de los reportes, PDF y Excel.
+> **Language.** Paths, JSON fields, enums and error codes are in English. Everything the end user reads is in Spanish:
+> the `detail` of the errors, report titles and columns, and PDF and Excel files. For that reason, the Spanish values in
+> the examples below are the ones the API really returns.
 
-## Reglas generales
+## General rules
 
-| Tema | Regla |
+| Topic | Rule |
 |---|---|
-| Base | `http://localhost:8080/api/v1` (en Docker, el servicio se llama `backend`: `http://backend:8080/api/v1`) |
-| Autenticación | `Authorization: Bearer <token>`. El token dura 12 h. Sin token o con token vencido: **401** |
-| Formato | JSON UTF-8. Fechas `YYYY-MM-DD`, fecha-hora `YYYY-MM-DDTHH:mm:ss` en hora de Lima (sin zona) |
-| Números | Kilos con 2 decimales, soles con 2, precio por kg hasta 4. Llegan como número JSON |
-| Ids | UUID en texto |
-| Fecha y hora de compras y ventas | **Las pone el servidor** al registrar. El cliente nunca las envía |
-| Totales | **Los calcula el servidor** (kilos, importes, merma). El cliente los muestra en vivo pero no los envía |
-| Borrado | No existe. Compras, ventas y mermas se **anulan** (`POST …/{id}/cancel`); proveedores, compradores y fábricas se **dan de baja** (`PATCH …/{id}/deactivate`) |
-| Multiempresa | Cada cuenta ve solo los datos de su empresa (el id va dentro del token, claim `companyId`) |
+| Base URL | `http://localhost:8080/api/v1` (inside Docker Compose the service is called `backend`: `http://backend:8080/api/v1`) |
+| Authentication | `Authorization: Bearer <token>`. The token lasts 12 hours by default. Missing or expired token: **401** |
+| Format | UTF-8 JSON. Dates as `YYYY-MM-DD`, date-times as `YYYY-MM-DDTHH:mm:ss` in Lima time (no offset) |
+| Numbers | Kilograms with 2 decimals, soles with 2, price per kg with up to 4. Sent as JSON numbers |
+| Ids | UUIDs as text |
+| Date and time of purchases and sales | Optional `dateTime`. Without it, the server uses the current time when registering and keeps the stored value when correcting. Future dates are rejected with 422 `FUTURE_DATE` |
+| Totals | **Calculated by the server** (kilograms, amounts, shrinkage). The client can preview them but never sends them |
+| Deletion | Not available. Purchases, sales and shrinkage records are **cancelled** (`POST …/{id}/cancel`); suppliers, buyers and factories are **deactivated** (`PATCH …/{id}/deactivate`) |
+| Multi-tenancy | Each account only sees the data of its own company (the id travels in the `companyId` claim of the token) |
 
-### Errores (RFC 9457, `application/problem+json`)
+### Errors (RFC 9457, `application/problem+json`)
 
 ```json
 {
@@ -34,48 +35,49 @@ TypeScript con `openapi-generator` u `orval`.
 }
 ```
 
-* `detail`: mensaje **en español** listo para mostrar al usuario.
-* `code`: estable, en inglés, para la lógica del frontend.
-* En 400 por validación llega además `fields`: `{ "lines[0].weighings[0].kilograms": "must be greater than or equal to 0.01" }`.
+* `detail`: message **in Spanish**, ready to be shown to the user.
+* `code`: stable identifier in English, meant for the frontend logic.
+* Validation errors (400) also include `fields`: `{ "lines[0].weighings[0].kilograms": "must be greater than or equal to 0.01" }`.
 
-| HTTP | Cuándo | Ejemplos de `code` |
+| HTTP | When | Example `code` values |
 |---|---|---|
-| 400 | JSON mal formado o validación de campos | `INVALID_DATA`, `MALFORMED_REQUEST` |
-| 401 | Sin sesión o credenciales malas | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` |
-| 404 | No existe o es de otra empresa | `PURCHASE_NOT_FOUND`, `SUPPLIER_NOT_FOUND`, `ROUTE_NOT_FOUND` |
-| 409 | Duplicado o editado por otro | `EMAIL_ALREADY_REGISTERED`, `RUC_ALREADY_REGISTERED`, `DUPLICATE_DOCUMENT`, `CONCURRENT_UPDATE` |
-| 422 | Regla del negocio | `INSUFFICIENT_STOCK`, `LOT_ALREADY_SOLD`, `PRICE_REQUIRED`, `INACTIVE_SUPPLIER`, `INVALID_RUC` |
-| 503 | Integración no configurada | `GOOGLE_NOT_CONFIGURED` |
+| 400 | Malformed JSON or field validation | `INVALID_DATA`, `MALFORMED_REQUEST` |
+| 401 | No session or wrong credentials | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` |
+| 404 | Does not exist or belongs to another company | `PURCHASE_NOT_FOUND`, `SUPPLIER_NOT_FOUND`, `ROUTE_NOT_FOUND` |
+| 409 | Duplicate, or edited by someone else | `EMAIL_ALREADY_REGISTERED`, `RUC_ALREADY_REGISTERED`, `DUPLICATE_DOCUMENT`, `CONCURRENT_UPDATE` |
+| 413 | Uploaded file too large | `FILE_TOO_LARGE` |
+| 422 | Business rule | `INSUFFICIENT_STOCK`, `LOT_ALREADY_SOLD`, `PRICE_REQUIRED`, `FUTURE_DATE`, `INACTIVE_SUPPLIER`, `INVALID_RUC` |
+| 503 | Integration not configured | `GOOGLE_NOT_CONFIGURED` |
 
-### Enumeraciones
+### Enumerations
 
-| Enum | Valores |
+| Enum | Values |
 |---|---|
-| `ContainerType` | `BOX` (caja), `CRATE` (jaba) |
-| `RecordStatus` | `REGISTERED`, `CANCELLED` (anulada) |
-| `PartnerType` | `SUPPLIER` (proveedor), `BUYER` (comprador), `FACTORY` (fábrica) |
-| `DestinationType` (venta) | `BUYER`, `FACTORY` |
+| `ContainerType` | `BOX`, `CRATE` |
+| `RecordStatus` | `REGISTERED`, `CANCELLED` |
+| `PartnerType` | `SUPPLIER`, `BUYER`, `FACTORY` |
+| `DestinationType` (sale) | `BUYER`, `FACTORY` |
 | `ReportType` | `FARMER_SETTLEMENT`, `PURCHASES`, `SALES`, `FACTORY_SHRINKAGE`, `RANKING`, `SUMMARY` |
 | `Trend` (dashboard) | `UP`, `DOWN`, `SAME`, `NO_DATA` |
 
-> **Las calidades no son un enum.** Son datos del catálogo (`GET /products/{id}/grades`). Al registrarse, cada empresa
-> recibe el producto **Maracuyá** con dos calidades: **Primera** (`factoryDestination: false`) y **Fábrica**
-> (`factoryDestination: true`, la "pasa"). El usuario puede crear otras. El frontend identifica la pasa por
-> `factoryDestination`, nunca por el nombre.
+> **Grades are not an enum.** They are catalog data (`GET /products/{id}/grades`). When a company signs up, it gets the
+> product **Maracuyá** (passion fruit) with two grades: **Primera** (first grade, `factoryDestination: false`) and
+> **Fábrica** (factory grade, `factoryDestination: true`). The user can create more. The frontend must identify factory
+> fruit by `factoryDestination`, never by the grade name.
 
 ---
 
-## 1. Autenticación y empresa
+## 1. Authentication and company
 
-| Método | Ruta | Descripción |
+| Method | Path | Description |
 |---|---|---|
-| POST | `/auth/register` | Crea cuenta + empresa. **201** → `Session` |
+| POST | `/auth/register` | Creates the account and its company. **201** → `Session` |
 | POST | `/auth/login` | `{ email, password }` → `Session` |
-| POST | `/auth/google` | `{ idToken }` (credential de Google Identity Services) → `Session` |
-| GET | `/auth/me` | Sesión actual con token renovado |
-| GET / PUT | `/company` | Ver / actualizar `{ companyName, ruc?, phone?, address? }` |
-| PUT | `/company/logo` | `multipart/form-data`, campo **`file`** (PNG o JPG, máx. 1 MB). **204** |
-| GET | `/company/logo` | Imagen binaria (404 si no hay). Úsala con `fetch` + `URL.createObjectURL` (requiere token) |
+| POST | `/auth/google` | `{ idToken }` (credential from Google Identity Services) → `Session` |
+| GET | `/auth/me` | Current session with a renewed token |
+| GET / PUT | `/company` | Get / update `{ companyName, ruc?, phone?, address? }` |
+| PUT | `/company/logo` | `multipart/form-data`, field **`file`** (PNG or JPG, max. 1 MB). **204** |
+| GET | `/company/logo` | Binary image (404 if there is none). Load it with `fetch` + `URL.createObjectURL`, because it requires the token |
 | DELETE | `/company/logo` | **204** |
 
 ```jsonc
@@ -92,102 +94,105 @@ TypeScript con `openapi-generator` u `orval`.
 }
 ```
 
-* Contraseña: 8 a 100 caracteres, con al menos una letra y un número (`WEAK_PASSWORD`).
-* RUC opcional: 11 dígitos, prefijo 10/15/16/17/20 y dígito verificador SUNAT válido. Único entre empresas.
-* Primer ingreso con Google: se crea la empresa con `profileComplete: false` y el frontend lleva al usuario a
-  completar su perfil (`PUT /company`).
+* Password: 8 to 100 characters, with at least one letter and one digit (`WEAK_PASSWORD`).
+* The RUC is optional: 11 digits, prefix 10, 15, 16, 17 or 20, and a valid SUNAT check digit. It must be unique among companies.
+* First Google sign-in: the company is created with `profileComplete: false`, and the frontend takes the user to complete
+  the profile (`PUT /company`).
 
-## 2. Proveedores, compradores y fábricas
+## 2. Suppliers, buyers and factories
 
-Los tres recursos tienen **exactamente la misma forma**: `/suppliers`, `/buyers`, `/factories`.
+The three resources have **exactly the same shape**: `/suppliers`, `/buyers`, `/factories`.
 
-| Método | Ruta | Descripción |
+| Method | Path | Description |
 |---|---|---|
-| GET | `/{resource}?active=true&q=texto` | `active` vacío = todos; `q` busca por nombre o documento |
-| GET | `/{resource}/{id}` | Detalle |
+| GET | `/{resource}?active=true&q=text` | Without `active`, returns all; `q` searches by name or document |
+| GET | `/{resource}/{id}` | Details |
 | POST | `/{resource}` | `{ name, document?, phone?, address?, notes? }` **201** |
-| PUT | `/{resource}/{id}` | Mismo cuerpo |
-| PATCH | `/{resource}/{id}/deactivate` | Dar de baja (deja de aparecer en los selectores) |
-| PATCH | `/{resource}/{id}/reactivate` | Volver a activar |
+| PUT | `/{resource}/{id}` | Same body |
+| PATCH | `/{resource}/{id}/deactivate` | Deactivate (no longer offered in the selectors) |
+| PATCH | `/{resource}/{id}/reactivate` | Activate again |
 
 ```json
 { "id": "…", "type": "SUPPLIER", "name": "Rosa Quispe", "document": "45678912", "phone": "912345678",
   "address": null, "notes": null, "active": true, "createdAt": "2026-12-04T10:01:53", "deactivatedAt": null }
 ```
 
-Documento opcional: DNI (8 dígitos), RUC (11) o carné de extranjería (9 a 12 alfanuméricos). No se repite dentro del mismo tipo.
+The document is optional: DNI (national identity card, 8 digits), RUC (11 digits) or foreign resident card (9 to 12
+alphanumeric characters). It cannot be repeated within the same type.
 
-## 3. Catálogo y precios (solo compras)
+## 3. Catalog and prices (purchases only)
 
-| Método | Ruta | Descripción |
+| Method | Path | Description |
 |---|---|---|
-| GET | `/products` | Productos (hoy: Maracuyá) |
+| GET | `/products` | Products (passion fruit by default) |
 | POST / PUT | `/products`, `/products/{id}` | `{ name, active? }` |
-| GET | `/products/{productId}/grades` | Calidades ordenadas |
+| GET | `/products/{productId}/grades` | Grades in order |
 | POST | `/products/{productId}/grades` | `{ name, factoryDestination, sortOrder? }` |
 | PUT | `/grades/{id}` | `{ name, factoryDestination, sortOrder, active }` |
-| GET | `/products/{productId}/prices` | **Pantalla Precios**: precio vigente hoy por calidad |
-| POST | `/grades/{gradeId}/prices` | Nuevo precio `{ pricePerKg, effectiveFrom?, note? }` (por defecto hoy) |
-| PUT | `/prices/{priceId}` | Corregir un precio mal digitado |
-| GET | `/grades/{gradeId}/prices` | Historial (para la gráfica), del más reciente al más antiguo |
+| GET | `/products/{productId}/prices` | **Prices screen**: price in force today for each grade |
+| POST | `/grades/{gradeId}/prices` | New price `{ pricePerKg, effectiveFrom?, note? }` (effective today by default) |
+| PUT | `/prices/{priceId}` | Correct a mistyped price |
+| GET | `/grades/{gradeId}/prices` | History (for the chart), newest first |
 
-```json
+```jsonc
 // GET /products/{id}/prices
 [ { "grade": { "id": "…", "productId": "…", "name": "Primera", "factoryDestination": false, "active": true, "sortOrder": 1 },
     "pricePerKg": 1.5000, "effectiveFrom": "2026-12-04" },
   { "grade": { "…": "…", "name": "Fábrica", "factoryDestination": true }, "pricePerKg": null, "effectiveFrom": null } ]
 
-// Price (historial)
+// Price (history)
 { "id": "…", "gradeId": "…", "pricePerKg": 1.5, "effectiveFrom": "2026-12-04", "note": null, "recordedAt": "2026-12-04T07:30:00" }
 ```
 
-## 4. Compras (con pesajes)
+## 4. Purchases (with weighings)
 
-| Método | Ruta | Descripción |
+| Method | Path | Description |
 |---|---|---|
-| POST | `/purchases` | Registrar. **201** → `Purchase` |
-| GET | `/purchases?supplierId&gradeId&containerType&from&to&includeCancelled&page&size` | Lista paginada (`page` desde 0, `size` 1 a 200) |
-| GET | `/purchases/{id}` | Detalle con todas las pesas |
-| PUT | `/purchases/{id}` | Corregir (mantiene número, fecha y hora). Mismo cuerpo que POST |
-| POST | `/purchases/{id}/cancel` | Anular: `{ reason }` |
-| GET | `/purchases/{id}/receipt?format=pdf` | Comprobante imprimible con todas las pesas (`pdf`, `xlsx` o `json`) |
+| POST | `/purchases` | Register. **201** → `Purchase` |
+| GET | `/purchases?supplierId&gradeId&containerType&from&to&includeCancelled&page&size` | Paginated list (`page` starts at 0, `size` from 1 to 200) |
+| GET | `/purchases/{id}` | Details with every weighing |
+| PUT | `/purchases/{id}` | Correct (keeps the number). Same body as POST |
+| POST | `/purchases/{id}/cancel` | Cancel: `{ reason }` |
+| GET | `/purchases/{id}/receipt?format=pdf` | Printable receipt with every weighing (`pdf`, `xlsx` or `json`) |
 
-**Pantalla Registrar compra.** Un bloque por cada calidad activa (Primera y Pasa). Cada bloque tiene su precio y sus
-pesas; cada pesa tiene kilos, cantidad de envases y si es caja o jaba.
+**Register purchase screen.** One block per active grade (first and factory grades). Each block has its own price and
+weighings; each weighing has its kilograms, container count and container type (box or crate).
 
 ```jsonc
 // POST /purchases
 {
   "supplierId": "…",
-  "productId": null,               // opcional: null = Maracuyá
+  "productId": null,               // optional: null = default product (Maracuyá)
+  "dateTime": null,                // optional, Lima time: null = now when registering, unchanged when correcting
   "notes": "Chacra de arriba",
   "lines": [
-    { "gradeId": "<Primera>",
-      "pricePerKg": null,          // null = usa el precio vigente de la pantalla Precios
+    { "gradeId": "<first grade>",
+      "pricePerKg": null,          // null = uses the price in force on the date of the purchase
       "weighings": [
         { "kilograms": 100.0, "containerCount": 5, "containerType": "CRATE" },
         { "kilograms": 98.5,  "containerCount": 5, "containerType": "CRATE" },
         { "kilograms": 61.5,  "containerCount": 3, "containerType": "BOX" } ] },
-    { "gradeId": "<Fábrica>", "pricePerKg": 0.65,
+    { "gradeId": "<factory grade>", "pricePerKg": 0.65,
       "weighings": [ { "kilograms": 200, "containerCount": 10, "containerType": "CRATE" } ] }
   ]
 }
 ```
 
-* Un bloque con `weighings: []` se ignora (por ejemplo, un día sin pasa). Las filas vacías de la pantalla no se envían.
-* El número de cada pesa lo asigna el servidor (1, 2, 3… en el orden enviado).
-* Sin precio digitado ni precio vigente → 422 `PRICE_REQUIRED`.
-* Proveedor dado de baja → 422 `INACTIVE_SUPPLIER`.
-* Si la pasa de la compra ya se vendió a una fábrica: `editable: false`, y corregir o anular → 422 `LOT_ALREADY_SOLD`.
+* A block with `weighings: []` is ignored (for example, a day without factory fruit). Do not send the empty rows of the screen.
+* The server numbers the weighings (1, 2, 3… in the order received).
+* Neither a typed price nor a price in force → 422 `PRICE_REQUIRED`.
+* Deactivated supplier → 422 `INACTIVE_SUPPLIER`.
+* Future `dateTime` → 422 `FUTURE_DATE`.
+* If the factory fruit of the purchase has already been sold: `editable: false`, and correcting or cancelling → 422 `LOT_ALREADY_SOLD`.
 
 ```jsonc
-// Purchase (respuesta). Cálculo por calidad: kilograms × pricePerKg = subtotal; luego la suma = totalAmount
+// Purchase (response). Per grade: kilograms × pricePerKg = subtotal; the sum of the subtotals = totalAmount
 {
   "id": "…", "number": 1, "dateTime": "2026-12-04T10:01:53",
   "supplier": { "id": "…", "name": "Rosa Quispe", "document": null },
   "productId": "…",
   "lines": [
-    { "id": "<lineId = id del lote>", "gradeId": "…", "grade": "Primera", "factoryDestination": false,
+    { "id": "<lineId = lot id>", "gradeId": "…", "grade": "Primera", "factoryDestination": false,
       "pricePerKg": 1.5, "kilograms": 260.0, "subtotal": 390.0,
       "boxKilograms": 61.5, "crateKilograms": 198.5, "boxes": 3, "crates": 10,
       "weighings": [ { "number": 1, "kilograms": 100.0, "containerCount": 5, "containerType": "CRATE" } ] }
@@ -200,83 +205,100 @@ pesas; cada pesa tiene kilos, cantidad de envases y si es caja o jaba.
 { "content": [ … ], "page": 0, "size": 20, "totalElements": 1, "totalPages": 1 }
 ```
 
-## 5. Ventas a compradores
+## 5. Sales to buyers
 
-| Método | Ruta | Descripción |
+| Method | Path | Description |
 |---|---|---|
-| POST | `/sales` | Registrar. **201** → `Sale` |
-| GET | `/sales?customerId&gradeId&from&to&includeCancelled&page&size` | Lista paginada |
-| GET / PUT | `/sales/{id}` | Detalle / corregir |
-| POST | `/sales/{id}/cancel` | Anular: `{ reason }` |
+| POST | `/sales` | Register. **201** → `Sale` |
+| GET | `/sales?customerId&gradeId&from&to&includeCancelled&page&size` | Paginated list |
+| GET / PUT | `/sales/{id}` | Details / correct |
+| POST | `/sales/{id}/cancel` | Cancel: `{ reason }` |
 
 ```jsonc
-// Sin pesas: total directo
-{ "customerId": "…", "gradeId": "<Primera>", "pricePerKg": 2.10, "kilograms": 200, "notes": null }
+// Without weighings: total weight typed directly
+{ "customerId": "…", "gradeId": "<first grade>", "pricePerKg": 2.10, "kilograms": 200, "dateTime": null, "notes": null }
 
-// Con el check "registrar pesas por separado": los kilos son la suma de las pesas
-{ "customerId": "…", "gradeId": "<Primera>", "pricePerKg": 2.10,
+// With "register weighings separately" checked: the kilograms are the sum of the weighings
+{ "customerId": "…", "gradeId": "<first grade>", "pricePerKg": 2.10,
   "weighings": [ { "kilograms": 150, "containerCount": 7, "containerType": "CRATE" },
                  { "kilograms": 50,  "containerCount": 2, "containerType": "BOX" } ] }
 ```
 
-* El precio **siempre se digita** (lo pone el comprador).
-* No se puede vender más Primera de la que hay → 422 `INSUFFICIENT_STOCK`.
-* Una calidad con `factoryDestination: true` no se vende aquí → 422 `GRADE_FACTORY_ONLY`.
+* The price **is always typed** (the buyer sets it).
+* Selling more than the available stock → 422 `INSUFFICIENT_STOCK`.
+* A grade with `factoryDestination: true` cannot be sold here → 422 `GRADE_FACTORY_ONLY`.
+* `dateTime` is optional and follows the same rules as in purchases. This also applies to `/factory/sales` (register and
+  correct) and `POST /factory/sales/comparison`.
 
-## 6. Fábrica (pasa y merma)
+## 6. Factory (factory fruit and shrinkage)
 
-| Método | Ruta | Descripción |
+| Method | Path | Description |
 |---|---|---|
-| GET | `/factory/pending?gradeId` | **Pasa por vender**: lotes guardados y aún no vendidos, total de kg y días |
-| POST | `/factory/sales/comparison` | Calcula la comparativa **sin guardar** (mismo cuerpo que registrar) |
-| POST | `/factory/sales` | Registrar venta a fábrica **201** → `Sale` |
-| GET | `/factory/sales?customerId&gradeId&from&to&…` | Lista paginada |
-| GET / PUT | `/factory/sales/{id}` | Detalle / corregir |
-| POST | `/factory/sales/{id}/cancel` | Anular: `{ reason }`. Sus lotes vuelven a quedar pendientes |
+| GET | `/factory/pending?productId&gradeId` | **Pending factory fruit**: lots stored and not sold yet, with total kilograms and days |
+| POST | `/factory/sales/comparison` | Calculates the comparison **without saving** (same body as registering) |
+| POST | `/factory/sales` | Register a factory sale. **201** → `Sale` |
+| GET | `/factory/sales?customerId&gradeId&from&to&…` | Paginated list |
+| GET / PUT | `/factory/sales/{id}` | Details / correct |
+| POST | `/factory/sales/{id}/cancel` | Cancel: `{ reason }`. Its lots become pending again |
 
-Un **lote** es la línea de pasa de una compra (`lines[].id` con `factoryDestination: true`).
+A **lot** is the factory-grade line of a purchase (`lines[].id` with `factoryDestination: true`) or the carry-over of an
+earlier factory sale.
 
 ```jsonc
-// POST /factory/sales  (customerId es el id de una FÁBRICA)
-{ "customerId": "<fábrica>", "gradeId": "<Fábrica>", "pricePerKg": 0.90, "kilograms": 188,
-  "lots": ["<purchaseLineId>", "…"] }
-// o, para vender todo lo pendiente:
-{ "customerId": "<fábrica>", "gradeId": "<Fábrica>", "pricePerKg": 0.90, "kilograms": 188, "settleAllPending": true }
+// POST /factory/sales  (customerId is the id of a FACTORY)
+{ "customerId": "<factory>", "gradeId": "<factory grade>", "pricePerKg": 0.90, "kilograms": 188,
+  "lots": ["<purchaseLineId>", "…"], "carriedOverKilograms": 0 }
+// or, to sell everything that is pending:
+{ "customerId": "<factory>", "gradeId": "<factory grade>", "pricePerKg": 0.90, "kilograms": 188, "settleAllPending": true }
 
 // GET /factory/pending
 { "lots": [ { "purchaseLineId": "…", "purchaseId": "…", "purchaseNumber": 1, "purchaseDate": "2026-11-30T08:00:00",
               "supplier": { "id": "…", "name": "Rosa Quispe", "document": null },
-              "gradeId": "…", "grade": "Fábrica", "kilograms": 200.0, "pricePerKg": 0.65, "cost": 130.0, "daysInStock": 4 } ],
+              "gradeId": "…", "grade": "Fábrica", "kilograms": 200.0, "pricePerKg": 0.65, "cost": 130.0,
+              "daysInStock": 4, "carryOver": false } ],
   "totalKilograms": 200.0, "totalCost": 130.0, "firstPickup": "2026-11-30T08:00:00", "daysSinceFirstPickup": 4 }
 
 // POST /factory/sales/comparison   (result = saleAmount − lotCost)
-{ "storedKilograms": 200.0, "soldKilograms": 188.0, "shrinkageKilograms": 12.0, "shrinkagePercentage": 6.0,
-  "lotCost": 130.0, "saleAmount": 169.2, "result": 39.2,
+{ "storedKilograms": 200.0, "soldKilograms": 188.0, "carriedOverKilograms": 0, "shrinkageKilograms": 12.0,
+  "shrinkagePercentage": 6.0, "lotCost": 130.0, "saleAmount": 169.2, "result": 39.2,
   "averageDaysInStock": 4.1, "daysSinceFirstPickup": 4, "lotCount": 1 }
 ```
 
+**Carry-over for the next delivery.** `carriedOverKilograms` (optional) is the fruit of the settled lots that stays in
+storage for the next delivery:
+
+* Shrinkage = stored − sold − carried over. The cost of the carry-over is excluded from `lotCost`.
+* The carry-over appears in `/factory/pending` as a lot with `carryOver: true`. It has no purchase or supplier of its own:
+  `purchaseLineId` and `purchaseId` are the id of the sale it comes from, `purchaseNumber` is the number of that sale and
+  `purchaseDate` is its oldest pickup. A later sale settles it like any other lot.
+* It must be less than the stored kilograms of the lots → 422 `CARRY_OVER_TOO_LARGE`.
+* Once another sale has settled the carry-over, the original sale has `editable: false`, and correcting or cancelling it
+  → 422 `CARRY_OVER_ALREADY_SOLD`.
+
 ```jsonc
-// Sale (respuesta, igual para /sales y /factory/sales). kilograms × pricePerKg = totalAmount
+// Sale (response, the same for /sales and /factory/sales). kilograms × pricePerKg = totalAmount
 { "id": "…", "number": 3, "dateTime": "2026-12-05T10:00:00", "destination": "FACTORY",
   "customer": { "id": "…", "name": "Jugos del Norte SAC", "document": null },
   "productId": "…", "gradeId": "…", "grade": "Fábrica",
   "pricePerKg": 0.9, "kilograms": 188.0, "totalAmount": 169.2, "weighings": [],
-  "lots": [ { "purchaseLineId": "…", "purchaseId": "…", "purchaseNumber": 1, "purchaseDate": "…", "kilograms": 200.0 } ],
-  "lotKilograms": 200.0, "shrinkageKilograms": 12.0, "shrinkagePercentage": 6.0,
+  "lots": [ { "purchaseLineId": "…", "purchaseId": "…", "purchaseNumber": 1, "purchaseDate": "…", "kilograms": 200.0,
+              "carryOver": false } ],
+  "lotKilograms": 200.0, "carriedOverKilograms": 0, "editable": true,
+  "shrinkageKilograms": 12.0, "shrinkagePercentage": 6.0,
   "averageDaysInStock": 4.1, "daysSinceFirstPickup": 4,
   "notes": null, "status": "REGISTERED", "cancelledAt": null, "cancellationReason": null }
 ```
 
-## 7. Inventario y merma manual
+## 7. Inventory and manual shrinkage
 
-| Método | Ruta | Descripción |
+| Method | Path | Description |
 |---|---|---|
-| GET | `/inventory` | Stock por calidad: `purchased`, `sold`, `settledToFactory`, `manualShrinkage`, `available` |
-| POST | `/inventory/shrinkage` | `{ gradeId, kilograms, reason }` (fruta malograda, descarte…) **201** |
-| GET | `/inventory/shrinkage?from&to` | Lista, del más reciente al más antiguo |
-| POST | `/inventory/shrinkage/{id}/cancel` | Anular |
+| GET | `/inventory` | Stock per grade: `purchased`, `sold`, `settledToFactory`, `manualShrinkage`, `available` |
+| POST | `/inventory/shrinkage` | `{ gradeId, kilograms, reason }` (damaged or discarded fruit…) **201** |
+| GET | `/inventory/shrinkage?from&to` | List, newest first |
+| POST | `/inventory/shrinkage/{id}/cancel` | Cancel |
 
-```json
+```jsonc
 // GET /inventory
 [ { "gradeId": "…", "productId": "…", "product": "Maracuyá", "grade": "Primera", "factoryDestination": false,
     "purchased": 260.0, "sold": 200.0, "settledToFactory": 0, "manualShrinkage": 0, "available": 60.0 } ]
@@ -285,9 +307,9 @@ Un **lote** es la línea de pasa de una compra (`lines[].id` con `factoryDestina
 { "id": "…", "gradeId": "…", "grade": "Primera", "dateTime": "…", "kilograms": 5.0, "reason": "Fruta malograda", "status": "REGISTERED" }
 ```
 
-## 8. Inicio (dashboard)
+## 8. Dashboard
 
-`GET /dashboard` devuelve todo en una llamada:
+`GET /dashboard` returns everything in a single request:
 
 ```jsonc
 {
@@ -298,9 +320,9 @@ Un **lote** es la línea de pasa de una compra (`lines[].id` con `factoryDestina
       "history": [ { "effectiveFrom": "2026-12-01", "pricePerKg": 1.2 }, { "effectiveFrom": "2026-12-04", "pricePerKg": 1.5 } ] } ],
   "today": { "purchases": 1, "purchasedKilograms": 460, "purchaseAmount": 520, "sales": 2, "soldKilograms": 200,
              "salesAmount": 420, "factoryKilograms": 188, "factoryAmount": 169.2, "shrinkageKilograms": 12, "result": 69.2 },
-  "month": { "…": "mismos campos que today" },
-  "inventory": [ { "…": "igual que GET /inventory" } ],
-  "pendingFactoryFruit": { "…": "igual que GET /factory/pending" },
+  "month": { "…": "same fields as today" },
+  "inventory": [ { "…": "same as GET /inventory" } ],
+  "pendingFactoryFruit": { "…": "same as GET /factory/pending" },
   "lastPurchase": { "…": "Purchase" }, "lastSale": { "…": "Sale" },
   "last30Days": [ { "date": "2026-11-05", "purchasedKilograms": 0, "soldKilograms": 0, "purchaseAmount": 0, "salesAmount": 0 } ],
   "topSuppliersOfMonth": [ { "id": "…", "name": "Rosa Quispe", "purchases": 1, "kilograms": 460, "amount": 520 } ],
@@ -308,24 +330,24 @@ Un **lote** es la línea de pasa de una compra (`lines[].id` con `factoryDestina
 }
 ```
 
-`result = salesAmount + factoryAmount − purchaseAmount`. `history` trae hasta 12 puntos para la minigráfica.
-`lastPurchase` y `lastSale` pueden ser `null`.
+`result = salesAmount + factoryAmount − purchaseAmount`. `history` has up to 12 points for the sparkline.
+`lastPurchase` and `lastSale` can be `null`.
 
-## 9. Reportes
+## 9. Reports
 
-`GET /reports/{type}?from=YYYY-MM-DD&to=YYYY-MM-DD&format=json|pdf|xlsx` (máximo 400 días, `RANGE_TOO_LONG`).
+`GET /reports/{type}?from=YYYY-MM-DD&to=YYYY-MM-DD&format=json|pdf|xlsx` (400 days at most, `RANGE_TOO_LONG`).
 
-| `type` | Filtros extra | Contenido |
+| `type` | Extra filters | Content |
 |---|---|---|
-| `FARMER_SETTLEMENT` | `supplierId` **obligatorio** | Cada compra con todas sus pesas, el cálculo por calidad (kg × precio = importe) y el total a pagar |
-| `PURCHASES` | `supplierId`, `gradeId`, `containerType` | Detalle por línea y resumen por agricultor |
-| `SALES` | `buyerId`, `gradeId` | Detalle y resumen por comprador |
-| `FACTORY_SHRINKAGE` | `buyerId` (fábrica), `gradeId` | Almacenado vs vendido, merma, % y días; mermas manuales |
-| `RANKING` | — | Mejores agricultores (kg, soles, % Primera), compradores y fábricas |
-| `SUMMARY` | — | Semana a semana: compras, ventas, fábrica, merma y resultado |
+| `FARMER_SETTLEMENT` | `supplierId` **required** | Every purchase with all its weighings, the calculation per grade (kg × price = amount) and the total to pay |
+| `PURCHASES` | `supplierId`, `gradeId`, `containerType` | Details per line and summary per farmer |
+| `SALES` | `buyerId`, `gradeId` | Details and summary per buyer |
+| `FACTORY_SHRINKAGE` | `buyerId` (factory), `gradeId` | Stored vs sold, shrinkage, % and days; manual shrinkage records |
+| `RANKING` | — | Top farmers (kg, soles, % first grade), buyers and factories |
+| `SUMMARY` | — | Week by week: purchases, sales, factory, shrinkage and result |
 
-Con `format=json` llega un `ReportDocument` que el frontend dibuja de forma genérica (es lo mismo que sale en PDF y
-Excel; los textos vienen en español):
+With `format=json`, the response is a `ReportDocument` that the frontend renders generically (the same content as the PDF
+and Excel files; its text is in Spanish):
 
 ```jsonc
 { "type": "PURCHASES", "title": "Reporte de compras", "subtitle": "Todos los registros del periodo",
@@ -338,30 +360,9 @@ Excel; los textos vienen en español):
   "notes": [ "…" ] }
 ```
 
-`type` de columna: `TEXT`, `INTEGER`, `KG`, `SOLES`, `PRICE`, `PERCENTAGE`, `DAYS`, `DATE`, `DATE_TIME`.
-`tone` de indicador: `PRIMARY`, `POSITIVE`, `NEGATIVE`, `NEUTRAL`, `ACCENT`.
+Column `type`: `TEXT`, `INTEGER`, `KG`, `SOLES`, `PRICE`, `PERCENTAGE`, `DAYS`, `DATE`, `DATE_TIME`.
+Indicator `tone`: `PRIMARY`, `POSITIVE`, `NEGATIVE`, `NEUTRAL`, `ACCENT`.
 
-Con `pdf` o `xlsx` la respuesta es el archivo con `Content-Disposition: attachment; filename="agropesa-…"` (expuesto
-por CORS). Descárgalo con `HttpClient` y `responseType: 'blob'`, porque necesita el token. Un formato distinto → 422
-`INVALID_FORMAT`.
-
-## 10. Cambios de nombres respecto a v1.0.0
-
-| v1.0.0 (español) | v1.1.0 (inglés) |
-|---|---|
-| `/auth/registro`, `/auth/yo` | `/auth/register`, `/auth/me` |
-| `/empresa`, campo `archivo` | `/company`, campo `file` |
-| `/proveedores`, `/compradores`, `/fabricas` | `/suppliers`, `/buyers`, `/factories` |
-| `PATCH …/baja`, `…/reactivar` | `PATCH …/deactivate`, `…/reactivate` |
-| `/productos`, `/calidades`, `/precios` | `/products`, `/grades`, `/prices` |
-| `/compras`, `/ventas`, `/fabrica/ventas` | `/purchases`, `/sales`, `/factory/sales` |
-| `PATCH …/anular` `{ motivo }` | `POST …/cancel` `{ reason }` |
-| `/fabrica/pendiente`, `/fabrica/ventas/comparativa` | `/factory/pending`, `/factory/sales/comparison` |
-| `/inventario`, `/inventario/mermas` | `/inventory`, `/inventory/shrinkage` |
-| `/compras/{id}/comprobante` | `/purchases/{id}/receipt` |
-| `/reportes/{tipo}?desde&hasta&formato` | `/reports/{type}?from&to&format` |
-| `pagina`, `tamanio`, `incluirAnuladas` | `page`, `size`, `includeCancelled` |
-| `kilos`, `precioPorKg`, `cantidadEnvases`, `tipoEnvase` (`CAJA`/`JABA`) | `kilograms`, `pricePerKg`, `containerCount`, `containerType` (`BOX`/`CRATE`) |
-| `destinoFabrica`, `lotes`, `liquidarTodoPendiente`, `compradorId` | `factoryDestination`, `lots`, `settleAllPending`, `customerId` |
-| `REGISTRADA` / `ANULADA` | `REGISTERED` / `CANCELLED` |
-| error `codigo`, `campos` | error `code`, `fields` |
+With `pdf` or `xlsx`, the response is the file itself with `Content-Disposition: attachment; filename="agropesa-…"` (exposed
+through CORS). Download it with `HttpClient` and `responseType: 'blob'`, because it requires the token. Any other format →
+422 `INVALID_FORMAT`.

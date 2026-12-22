@@ -1,21 +1,21 @@
-# 0004. Integración entre módulos con puertos, ACL y eventos
+# 0004. Module integration through ports, ACLs and events
 
-- Estado: Aceptada
-- Fecha: 2026-12-04
+- Status: Accepted
+- Date: 2026-12-04
 
-## Contexto
+## Context
 
-Ventas necesita el stock de inventario y los lotes de compras; compras necesita saber si un lote ya se vendió; reportes lee de todos. Si cada módulo usa las clases de los otros, el monolito se vuelve una bola de barro.
+Sales needs the stock from inventory and the lots from purchases; purchases needs to know whether a lot has already been sold; reports reads from every module. If each module uses the classes of the others, the monolith becomes a big ball of mud.
 
-## Decisión
+## Decision
 
-- El módulo que necesita algo define un **puerto** en su capa de aplicación con sus propios tipos (por ejemplo `SalePorts.Stock`, `PurchasePorts.Suppliers`, `SettledLots` en el dominio de compras).
-- Un **adaptador ACL** en su infraestructura implementa el puerto llamando a la API pública del otro módulo y traduce los datos (`SalesAcl`, `PurchasesAcl`, `InventoryAcl`).
-- `catalog` y `partners` exponen un **Open Host Service** (`CatalogQueries`, `PartnerService.info`).
-- Para reacciones que no deben acoplar, se usa un **evento de dominio** (`CompanyRegistered` → el catálogo crea la fruta y sus calidades).
-- Servicios externos también van detrás de una ACL (`GoogleIdentityAcl`).
+- The module that needs something defines a **port** with its own types (for example `SalePorts.Stock` and `PurchasePorts.Suppliers` in the application layer, or `SettledLots` in the purchases domain).
+- An **ACL adapter** in its infrastructure implements the port by calling the public API of the other module and translating the data (`SalesAcl`, `PurchasesAcl`, `InventoryAcl`).
+- `catalog` and `partners` expose an **Open Host Service** (`CatalogQueries`, `PartnerService.info`).
+- Reactions that must not create coupling use a **domain event** (`CompanyRegistered` → the catalog creates the fruit and its grades).
+- External services also sit behind an ACL (`GoogleIdentityAcl`).
 
-## Consecuencias
+## Consequences
 
-- Cambiar el modelo interno de un módulo solo afecta a sus adaptadores.
-- Las llamadas son en el mismo proceso y la misma transacción: no hay consistencia eventual que manejar.
+- Changing the internal model of a module only affects its adapters.
+- Calls run in the same process and the same transaction, so there is no eventual consistency to handle.

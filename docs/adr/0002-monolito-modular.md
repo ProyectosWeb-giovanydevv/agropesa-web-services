@@ -1,23 +1,23 @@
-# 0002. Monolito modular en lugar de microservicios
+# 0002. Modular monolith instead of microservices
 
-- Estado: Aceptada
-- Fecha: 2026-12-04
+- Status: Accepted
+- Date: 2026-12-04
 
-## Contexto
+## Context
 
-El sistema lo usa un negocio familiar de acopio con un administrador. El presupuesto de infraestructura es bajo (un VPS pequeño) y lo mantiene una sola persona. Aun así, el dominio tiene partes claramente distintas (compras, ventas, fábrica, precios, reportes) y se quiere crecer a más frutas.
+The system is used by a family fruit buying business with one administrator. The infrastructure budget is low (a small VPS) and a single person maintains it. Even so, the domain has clearly distinct parts (purchases, sales, factory, prices, reports), and the business wants to grow into more fruits.
 
-## Decisión
+## Decision
 
-Un **monolito modular**: un solo despliegue y una sola base de datos, con un paquete por contexto delimitado (`accounts`, `partners`, `catalog`, `purchases`, `sales`, `inventory`, `reports`) y un núcleo `shared`. Los módulos no se llaman por sus clases internas (ver ADR 0004).
+A **modular monolith**: a single deployment and a single database, with one package per bounded context (`accounts`, `partners`, `catalog`, `purchases`, `sales`, `inventory`, `reports`) and a `shared` kernel. Modules do not call each other's internal classes (see ADR 0004).
 
-## Alternativas consideradas
+## Alternatives considered
 
-- **Microservicios**: aislamiento real, pero exige varios despliegues, red, consistencia eventual y observabilidad distribuida. Demasiado costo para el tamaño del negocio.
-- **Monolito en capas sin módulos**: rápido al inicio, pero las reglas de compras, ventas y fábrica terminarían mezcladas.
+- **Microservices**: real isolation, but they require several deployments, networking, eventual consistency and distributed observability. Too costly for the size of the business.
+- **Layered monolith without modules**: quick at first, but the purchase, sale and factory rules would end up mixed together.
 
-## Consecuencias
+## Consequences
 
-- Una sola imagen Docker y transacciones locales simples.
-- Los límites entre módulos son de código y hay que respetarlos por disciplina (revisión de PR). Si un módulo necesitara escalar aparte, ya tiene sus puertos definidos para extraerlo.
-- Cada tabla pertenece a un solo módulo.
+- A single Docker image and simple local transactions.
+- The boundaries between modules exist only in the code and must be respected through discipline (pull request reviews). If a module ever needs to scale separately, its ports are already defined and it can be extracted.
+- Each table belongs to a single module.

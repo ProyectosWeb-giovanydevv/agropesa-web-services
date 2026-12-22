@@ -1,24 +1,24 @@
-@startuml estados
-title AgroPesa - Estados de compra, lote de pasa y socio
+@startuml states
+title AgroPesa - States of a purchase, a factory fruit lot and a partner
 skinparam shadowing false
 
 state "Purchase" as C {
-  [*] --> Registrada : register
-  Registrada --> Registrada : correct\n[sin lotes vendidos]
-  Registrada --> Anulada : cancel(reason)\n[sin lotes vendidos]
-  Anulada --> [*]
+  [*] --> Registered : register
+  Registered --> Registered : correct\n[no sold lots]
+  Registered --> Cancelled : cancel(reason)\n[no sold lots]
+  Cancelled --> [*]
 }
 
-state "Lote de pasa (línea de compra)" as L {
-  [*] --> Pendiente : compra con calidad\nfactoryDestination
-  Pendiente --> Liquidado : venta a fábrica
-  Liquidado --> Pendiente : se anula la venta\na fábrica
-  Pendiente --> [*] : se anula la compra
+state "Factory fruit lot (purchase line)" as L {
+  [*] --> Pending : purchase with a\nfactoryDestination grade
+  Pending --> Settled : factory sale
+  Settled --> Pending : factory sale\ncancelled
+  Pending --> [*] : purchase cancelled
 }
 
 state "Partner" as S {
-  [*] --> Activo : register
-  Activo --> DeBaja : deactivate
-  DeBaja --> Activo : reactivate
+  [*] --> Active : register
+  Active --> Inactive : deactivate
+  Inactive --> Active : reactivate
 }
 @enduml

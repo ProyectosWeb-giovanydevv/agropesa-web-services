@@ -216,11 +216,6 @@ public class Sale {
         return carriedOverKilograms.isPositive();
     }
 
-    /** @return the kilograms bought in the lots minus the carry-over: what this sale really settled */
-    public Kilograms settledKilograms() {
-        return Kilograms.of(lotKilograms().value().subtract(carriedOverKilograms.value()));
-    }
-
     /** @return the oldest pickup among the lots, or {@code null} */
     public LocalDateTime firstPickup() {
         return lots.stream().map(SettledLot::purchaseDate).min(LocalDateTime::compareTo).orElse(null);
