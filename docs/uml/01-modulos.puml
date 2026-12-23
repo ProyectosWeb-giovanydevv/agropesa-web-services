@@ -1,5 +1,5 @@
-@startuml modulos
-title AgroPesa - Módulos (contextos delimitados) y dependencias
+@startuml modules
+title AgroPesa - Modules (bounded contexts) and dependencies
 skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam package {
@@ -7,7 +7,7 @@ skinparam package {
   BorderColor #4B1D52
 }
 
-package "shared\n(núcleo compartido)" as shared
+package "shared\n(shared kernel)" as shared
 package "accounts" as accounts
 package "partners" as partners
 package "catalog" as catalog
@@ -16,18 +16,18 @@ package "sales" as sales
 package "inventory" as inventory
 package "reports" as reports
 
-accounts ..> catalog : CompanyRegistered\n(evento)
-purchases --> partners : ACL\n(proveedores)
-purchases --> catalog : ACL\n(calidades, precio vigente)
-purchases --> sales : SettledLots\n(puerto)
-sales --> partners : ACL\n(compradores, fábricas)
+accounts ..> catalog : CompanyRegistered\n(event)
+purchases --> partners : ACL\n(suppliers)
+purchases --> catalog : ACL\n(grades, price in force)
+purchases --> sales : SettledLots\n(port)
+sales --> partners : ACL\n(buyers, factories)
 sales --> catalog : ACL
-sales --> purchases : ACL\n(lotes de pasa)
-sales --> inventory : Stock\n(puerto)
-inventory --> purchases : ACL\n(kilos comprados)
-inventory --> sales : ACL\n(kilos vendidos)
+sales --> purchases : ACL\n(factory fruit lots)
+sales --> inventory : Stock\n(port)
+inventory --> purchases : ACL\n(purchased kilograms)
+inventory --> sales : ACL\n(sold kilograms)
 inventory --> catalog : ACL
-reports --> accounts : membrete
+reports --> accounts : letterhead
 reports --> purchases
 reports --> sales
 reports --> inventory
@@ -35,8 +35,8 @@ reports --> catalog
 reports --> partners
 
 note bottom of shared
-  Todos los módulos dependen de shared:
+  Every module depends on shared:
   Kilograms, Money, PricePerKg, ContainerType,
-  RecordStatus, excepciones, seguridad y reloj.
+  RecordStatus, exceptions, security and clock.
 end note
 @enduml

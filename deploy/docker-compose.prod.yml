@@ -1,0 +1,131 @@
+# Production stack for a single VM: PostgreSQL, API, Angular frontend, HTTPS and backups.
+#
+#   cd ~/agropesa/backend/deploy
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Expects both repositories side by side (~/agropesa/backend and ~/agropesa/frontend)
+# and a .env file in this folder (copy .env.example). Full guide: docs/deployment.md
+name: agropesa
+
+# Rotates the container logs so they never fill the disk.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # Database. No published port: only the other containers can reach it.
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: agropesa
+      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      TZ: America/Lima
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging: *default-logging
+
+  # Spring Boot API. No published port: Nginx (frontend) forwards /api to it.
+  backend:
+    build:
+      context: ..
+    image: agropesa-api:1.0.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/agropesa
+      DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      # The db service already creates the database.
+      CREATE_DATABASE: ${CREATE_DATABASE:-false}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (at least 32 characters)}
+      TOKEN_DURATION: ${TOKEN_DURATION:-12h}
+      # Defaults to the public site address.
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://${DOMAIN}}
+      # Empty = Google sign-in disabled.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      # Replaces the value set in the Dockerfile. Sized for a VM with 2 GB of RAM.
+      JAVA_TOOL_OPTIONS: >-
+        -Xms128m -Xmx512m -XX:+UseSerialGC
+        -XX:+ExitOnOutOfMemoryError -Duser.timezone=America/Lima
+    mem_limit: 900m
+    # Same check as the Dockerfile, with more time to start on a small VM.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health/readiness > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 180s
+    logging: *default-logging
+
+  # Angular app served by Nginx, which also forwards /api to the backend.
+  frontend:
+    build:
+      context: ../../frontend
+    image: agropesa-frontend:1.0.0
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+        # Nginx resolves the backend address only when it starts, so it must
+        # restart whenever Compose recreates the backend (otherwise: error 502).
+        restart: true
+    environment:
+      BACKEND_URL: http://backend:8080
+    logging: *default-logging
+
+  # Only public entry point. Obtains and renews the HTTPS certificate by itself.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates. Keep this volume: Let's Encrypt limits how many are issued.
+      - caddy-data:/data
+      - caddy-config:/config
+    logging: *default-logging
+
+  # Daily compressed pg_dump into ./backups. Same image as db so versions match.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: agropesa
+      PGUSER: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      TZ: America/Lima
+    entrypoint: ["sh", "/backup.sh"]
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    logging: *default-logging
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

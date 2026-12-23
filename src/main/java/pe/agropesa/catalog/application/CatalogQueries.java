@@ -37,10 +37,10 @@ public class CatalogQueries {
     }
 
     /** Published view of a product. */
-    public record ProductInfo(UUID id, String name, boolean active) {
+    public record ProductInfo(UUID id, String name) {
 
         static ProductInfo from(Product p) {
-            return new ProductInfo(p.id(), p.name(), p.active());
+            return new ProductInfo(p.id(), p.name());
         }
     }
 

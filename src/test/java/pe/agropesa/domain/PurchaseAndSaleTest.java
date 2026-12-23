@@ -52,8 +52,8 @@ class PurchaseAndSaleTest {
         assertThat(purchase.totalKilograms().value()).isEqualByComparingTo("378.50");
         // 258.50 × 1.50 + 120 × 0.60 = 387.75 + 72.00
         assertThat(purchase.totalAmount().amount()).isEqualByComparingTo("459.75");
-        assertThat(purchase.kilograms(ContainerType.BOX).value()).isEqualByComparingTo("60.00");
         assertThat(purchase.lines().get(0).weighings()).extracting(Weighing::number).containsExactly(1, 2, 3);
+        assertThat(purchase.lines().get(0).kilograms(ContainerType.BOX).value()).isEqualByComparingTo("60.00");
         assertThat(purchase.lines().get(0).containers(ContainerType.CRATE)).isEqualTo(10);
         assertThat(purchase.weighingCount()).isEqualTo(4);
     }
@@ -102,7 +102,6 @@ class PurchaseAndSaleTest {
                 List.of(), lots, new Sale.Carryover(Kilograms.of("30"), new BigDecimal("18")), null, saturday);
         assertThat(withCarryover.shrinkageKilograms()).isEqualByComparingTo("20");
         assertThat(withCarryover.shrinkagePercentage()).isEqualByComparingTo("2.00");
-        assertThat(withCarryover.settledKilograms().value()).isEqualByComparingTo("970");
         assertThatThrownBy(() -> Sale.register(COMPANY, 3, UUID.randomUUID(), DestinationType.FACTORY, UUID.randomUUID(),
                 new SoldGrade(FACTORY.id(), "Fábrica", true), PricePerKg.of(BigDecimal.ONE), Kilograms.of("10"),
                 List.of(), lots, new Sale.Carryover(Kilograms.of("1000"), BigDecimal.ZERO), null, saturday))

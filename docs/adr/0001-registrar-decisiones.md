@@ -1,17 +1,17 @@
-# 0001. Registrar las decisiones de arquitectura
+# 0001. Record architecture decisions
 
-- Estado: Aceptada
-- Fecha: 2026-12-04
+- Status: Accepted
+- Date: 2026-12-04
 
-## Contexto
+## Context
 
-El proyecto lo mantiene una persona y lo leerán otros (reclutadores, colaboradores, uno mismo dentro de un año). Sin registro, el porqué de cada decisión se pierde.
+The project is maintained by one person and will be read by others (recruiters, contributors, the author a year from now). Without a record, the reasoning behind each decision is lost.
 
-## Decisión
+## Decision
 
-Registrar cada decisión importante como un ADR en `docs/adr`, numerado y en Markdown, con contexto, decisión, alternativas y consecuencias.
+Record every important decision as a numbered Markdown ADR in `docs/adr`, with its context, decision, alternatives and consequences.
 
-## Consecuencias
+## Consequences
 
-- Las decisiones se revisan en el mismo pull request que el código.
-- Un ADR no se borra: si cambia la decisión, se crea otro que lo reemplaza.
+- Decisions are reviewed in the same pull request as the code.
+- An ADR is never deleted: if the decision changes, a new ADR replaces it.

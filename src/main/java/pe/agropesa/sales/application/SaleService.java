@@ -75,17 +75,17 @@ public class SaleService {
     @Transactional
     public SaleDto register(DestinationType destination, SaleCommand command) {
         UUID companyId = currentUser.companyId();
-        LocalDateTime now = LocalDateTime.now(clock);
-        Prepared prepared = prepare(companyId, destination, command, now, null, null);
+        LocalDateTime dateTime = resolveDateTime(command, LocalDateTime.now(clock));
+        Prepared prepared = prepare(companyId, destination, command, dateTime, null, null);
         Sale sale = Sale.register(companyId, repository.nextNumber(companyId), prepared.customer().id(), destination,
                 prepared.productId(), prepared.grade(), prepared.price(), prepared.kilograms(), prepared.weighings(),
-                prepared.lots(), prepared.carryover(), command.notes(), now);
+                prepared.lots(), prepared.carryover(), command.notes(), dateTime);
         checkStock(companyId, sale, null);
         repository.save(sale);
         return toDto(sale, prepared.customer(), true);
     }
 
-    /** @return the corrected sale (same number, date and time) */
+    /** @return the corrected sale (same number; same date and time unless dateTime is sent) */
     @Transactional
     public SaleDto correct(DestinationType destination, UUID id, SaleCommand command) {
         UUID companyId = currentUser.companyId();
@@ -95,8 +95,9 @@ public class SaleService {
             throw new BusinessRuleException("PRODUCT_NOT_EDITABLE", "No se puede cambiar el producto de una venta");
         }
         Kilograms previousKilograms = sale.kilograms();
-        Prepared prepared = prepare(companyId, destination, command, sale.soldAt(), sale.productId(), sale);
-        sale.correct(prepared.customer().id(), destination, prepared.grade(), prepared.price(), prepared.kilograms(),
+        LocalDateTime dateTime = resolveDateTime(command, sale.soldAt());
+        Prepared prepared = prepare(companyId, destination, command, dateTime, sale.productId(), sale);
+        sale.correct(prepared.customer().id(), destination, prepared.grade(), dateTime, prepared.price(), prepared.kilograms(),
                 prepared.weighings(), prepared.lots(), prepared.carryover(), command.notes());
         checkStock(companyId, sale, previousKilograms);
         repository.save(sale);
@@ -182,17 +183,33 @@ public class SaleService {
     @Transactional(readOnly = true)
     public FactoryComparisonDto compare(SaleCommand command) {
         UUID companyId = currentUser.companyId();
-        LocalDateTime now = LocalDateTime.now(clock);
-        Prepared prepared = prepare(companyId, DestinationType.FACTORY, command, now, null, null);
+        LocalDateTime dateTime = resolveDateTime(command, LocalDateTime.now(clock));
+        Prepared prepared = prepare(companyId, DestinationType.FACTORY, command, dateTime, null, null);
         Sale simulated = Sale.register(companyId, 1, prepared.customer().id(), DestinationType.FACTORY,
                 prepared.productId(), prepared.grade(), prepared.price(), prepared.kilograms(), prepared.weighings(),
-                prepared.lots(), prepared.carryover(), null, now);
+                prepared.lots(), prepared.carryover(), null, dateTime);
         BigDecimal cost = prepared.lotCost();
         BigDecimal amount = simulated.totalAmount().amount();
         return new FactoryComparisonDto(simulated.lotKilograms().value(), simulated.kilograms().value(),
                 simulated.carriedOverKilograms().value(),
                 simulated.shrinkageKilograms(), simulated.shrinkagePercentage(), cost, amount, amount.subtract(cost),
                 simulated.averageDaysInStock(), simulated.daysSinceFirstPickup(), simulated.lots().size());
+    }
+
+    /**
+     * Date and time of a sale: the requested one (seconds kept, nanos dropped) or the fallback.
+     *
+     * @throws BusinessRuleException FUTURE_DATE when the requested date is in the future
+     */
+    private LocalDateTime resolveDateTime(SaleCommand command, LocalDateTime fallback) {
+        LocalDateTime requested = command == null ? null : command.dateTime();
+        if (requested == null) {
+            return fallback.withNano(0);
+        }
+        if (requested.isAfter(LocalDateTime.now(clock).plusMinutes(1))) {
+            throw new BusinessRuleException("FUTURE_DATE", "La fecha y hora de la venta no puede ser futura");
+        }
+        return requested.withNano(0);
     }
 
     private record Prepared(CustomerRef customer, UUID productId, SoldGrade grade, PricePerKg price,

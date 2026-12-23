@@ -5,6 +5,7 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -13,9 +14,9 @@ import org.springframework.context.annotation.Configuration;
 class OpenApiConfig {
 
     @Bean
-    OpenAPI openApi() {
+    OpenAPI openApi(@Value("${info.app.version}") String version) {
         return new OpenAPI()
-                .info(new Info().title("AgroPesa API").version("v1")
+                .info(new Info().title("AgroPesa API").version(version)
                         .description("Purchases with weighings, sales, factory sales with shrinkage, "
                                 + "inventory by grade, prices and PDF/Excel reports."))
                 .components(new Components().addSecuritySchemes("bearer",

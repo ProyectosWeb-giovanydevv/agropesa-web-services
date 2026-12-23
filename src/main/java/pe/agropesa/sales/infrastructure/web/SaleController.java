@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -56,14 +57,15 @@ abstract class SaleController {
                        @Size(max = 500) List<@NotNull UUID> lots,
                        Boolean settleAllPending,
                        @DecimalMin("0") BigDecimal carriedOverKilograms,
-                       @Size(max = 500) String notes) {
+                       @Size(max = 500) String notes,
+                       LocalDateTime dateTime) {
 
         SaleCommand toCommand() {
             return new SaleCommand(customerId, productId, gradeId, pricePerKg, kilograms,
                     weighings == null ? List.of() : weighings.stream()
                             .map(w -> new SaleWeighingCommand(w.kilograms(), w.containerCount(), w.containerType()))
                             .toList(),
-                    lots, Boolean.TRUE.equals(settleAllPending), carriedOverKilograms, notes);
+                    lots, Boolean.TRUE.equals(settleAllPending), carriedOverKilograms, notes, dateTime);
         }
     }
 
@@ -71,7 +73,7 @@ abstract class SaleController {
     record CancelRequest(@NotBlank @Size(max = 200) String reason) {
     }
 
-    @Operation(summary = "Register a sale. The server sets the date and time; total = kilograms × price. "
+    @Operation(summary = "Register a sale. Without dateTime the server sets the date and time; total = kilograms × price. "
             + "When weighings are sent, the kilograms are their sum.")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -99,7 +101,7 @@ abstract class SaleController {
         return service.get(destination, id);
     }
 
-    @Operation(summary = "Correct a sale (keeps its number, date and time)")
+    @Operation(summary = "Correct a sale (keeps its number; without dateTime keeps its date and time)")
     @PutMapping("/{id}")
     SaleDto correct(@PathVariable UUID id, @Valid @RequestBody SaleRequest request) {
         return service.correct(destination, id, request.toCommand());

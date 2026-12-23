@@ -1,24 +1,24 @@
-# 0006. JWT propio y login con Google
+# 0006. Self-issued JWTs and Google sign-in
 
-- Estado: Aceptada
-- Fecha: 2026-12-04
+- Status: Accepted
+- Date: 2026-12-04
 
-## Contexto
+## Context
 
-La versión 1 tiene un solo administrador por empresa. Se pidió entrar con correo y contraseña y también con Google. El frontend es una SPA en Angular.
+The first version has a single administrator per company. Users must be able to sign in with email and password, and also with Google. The frontend is an Angular SPA.
 
-## Decisión
+## Decision
 
-- La API emite su propio **JWT HS256** (12 horas) con los claims `sub` (cuenta) y `companyId`, usando el Resource Server de Spring Security.
-- Contraseñas con **BCrypt** (costo 12).
-- **Google**: el frontend obtiene un ID token con Google Identity Services y lo envía a `POST /api/auth/google`. La API lo verifica contra las JWKS de Google (firma, emisor y audiencia = `GOOGLE_CLIENT_ID`) y emite su propio JWT. Si el Client ID no está configurado, responde `503 GOOGLE_NOT_CONFIGURED`.
+- The API issues its own **HS256 JWT** (12 hours) with the `sub` (account) and `companyId` claims, using the Spring Security Resource Server.
+- Passwords hashed with **BCrypt** (cost 12).
+- **Google**: the frontend obtains an ID token from Google Identity Services and sends it to `POST /api/v1/auth/google`. The API verifies it against Google's JWKS (signature, issuer, expiration, and audience = `GOOGLE_CLIENT_ID`) and issues its own JWT. If the client ID is not configured, it responds with `503 GOOGLE_NOT_CONFIGURED`.
 
-## Alternativas consideradas
+## Alternatives considered
 
-- **Keycloak u otro proveedor**: más funciones pero otro servicio que mantener.
-- **Sesiones con cookie**: válido, pero el token simplifica separar frontend y backend en dominios distintos.
+- **Keycloak or another identity provider**: more features, but one more service to maintain.
+- **Cookie-based sessions**: a valid option, but a token makes it simpler to host the frontend and backend on different domains.
 
-## Consecuencias
+## Consequences
 
-- Sin estado en el servidor; cerrar sesión es borrar el token en el cliente.
-- No hay revocación inmediata de tokens: la duración corta lo mitiga. Si en el futuro hay varios usuarios, se evaluará refresh tokens y roles.
+- The server is stateless; signing out means deleting the token on the client.
+- Tokens cannot be revoked immediately; their short lifetime mitigates this. If there are several users in the future, refresh tokens and roles will be considered.

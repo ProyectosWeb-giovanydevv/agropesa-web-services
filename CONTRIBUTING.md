@@ -1,69 +1,69 @@
-# Cómo contribuir
+# Contributing
 
-Gracias por querer mejorar AgroPesa. Estas reglas mantienen el proyecto ordenado.
+Thank you for helping to improve AgroPesa. These guidelines keep the project consistent.
 
-## Preparar el entorno
+## Setting up the environment
 
-1. Instala JDK 25 (o usa Docker).
-2. Clona el repositorio y corre `./mvnw verify`. Debe terminar en `BUILD SUCCESS`.
-3. Crea la base `agropesa` en tu PostgreSQL local y levanta la API con el perfil `dev` (ver el README, sección IntelliJ IDEA) o con `docker compose up -d --build`.
+1. Install JDK 25 (or use Docker).
+2. Clone the repository and run `./mvnw verify`. It must end with `BUILD SUCCESS`.
+3. Start the API with the `dev` profile and a local PostgreSQL server (see the IntelliJ IDEA section of the README), or with `docker compose up -d --build`. The `agropesa` database is created on startup if it does not exist.
 
-## Ramas
+## Branches
 
-- `main` siempre está lista para desplegar.
-- Trabaja en una rama corta desde `main`: `feat/registro-adelantos`, `fix/merma-negativa`, `docs/adr-reportes`.
-- Abre un pull request hacia `main`. El CI debe pasar antes de unir.
+- `main` is always ready to deploy.
+- Work on a short-lived branch created from `main`: `feat/advance-payments`, `fix/negative-shrinkage`, `docs/report-adr`.
+- Open a pull request against `main`. CI must pass before merging.
 
 ## Commits
 
-Usamos [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/):
+We use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
 
 ```
-feat(purchases): permitir pesas en jabas de 25 kg
-fix(ventas): no contar ventas anuladas en el stock
-docs(adr): registrar decisión sobre reportes
-test(fabrica): cubrir merma con varios lotes
-refactor(shared): extraer redondeo de Dinero
+feat(purchases): allow weighings in 25 kg crates
+fix(sales): exclude cancelled sales from stock
+docs(adr): record the decision about reports
+test(sales): cover shrinkage with several lots
+refactor(shared): extract Money rounding
 ```
 
-Tipos: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`. El alcance es el módulo (`accounts`, `partners`, `catalog`, `purchases`, `sales`, `inventory`, `reports`, `shared`).
+Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`. The scope is the module (`accounts`, `partners`, `catalog`, `purchases`, `sales`, `inventory`, `reports`, `shared`).
 
-## Reglas de arquitectura
+## Architecture rules
 
-- Cada módulo tiene `domain`, `application` e `infrastructure`. El dominio no importa Spring, JPA ni nada de otro módulo.
-- Un módulo no usa clases internas de otro: lo consulta por un puerto en su capa de aplicación y un adaptador ACL en su infraestructura.
-- Las reglas de negocio viven en los agregados y objetos de valor, no en los controladores.
-- Nada se borra de compras ni ventas: se anula con motivo.
-- Montos con `Dinero` o `PrecioPorKilo` y pesos con `Kilos`, nunca `double`.
-- Las fechas se obtienen del `Clock` inyectado (hora de Perú), nunca de `LocalDateTime.now()` directo.
+- Every module has `domain`, `application` and `infrastructure` layers. The domain does not import Spring, JPA or anything from another module.
+- A module never uses the internal classes of another one: it goes through a port in its application layer and an ACL adapter in its infrastructure.
+- Business rules live in aggregates and value objects, not in controllers.
+- Purchases and sales are never deleted: they are cancelled with a reason.
+- Use `Money` or `PricePerKg` for amounts and `Kilograms` for weights, never `double`.
+- Read the date and time from the injected `Clock` (Peruvian time), never directly from `LocalDateTime.now()`.
 
-## Base de datos
+## Database
 
-- Las tablas las crea Hibernate desde las entidades JPA (`ddl-auto=update`). Un cambio de tabla se hace en la entidad `*Jpa`.
-- `update` agrega tablas y columnas, pero no borra ni renombra columnas: si renombras un campo, la columna vieja queda y hay que quitarla a mano en la base.
-- Nunca uses `create` o `create-drop` en dev ni prod: borran los datos.
-- Escribe SQL compatible con PostgreSQL y con H2 en modo PostgreSQL (los tests usan H2); el CI prueba ambos.
-- La configuración va en `application.properties` (común), `application-dev.properties` y `application-prod.properties`. Nada secreto se escribe en esos archivos: va en variables de entorno.
+- Hibernate creates the tables from the JPA entities (`ddl-auto=update`). To change a table, change its `*Jpa` entity.
+- `update` adds tables and columns, but it does not delete or rename columns: if you rename a field, the old column remains and must be removed from the database by hand.
+- Never use `create` or `create-drop` in dev or prod: they delete the data.
+- Write SQL that is compatible with PostgreSQL and with H2 in PostgreSQL mode (the tests use H2). CI tests both.
+- Settings go in `application.properties` (shared), `application-dev.properties` and `application-prod.properties`. Never write secrets in these files; use environment variables.
 
 ## Tests
 
-- Regla de negocio nueva: test unitario del agregado o del objeto de valor.
-- Endpoint nuevo o cambiado: cubrirlo en `FullApiFlowTest` o en un test de API nuevo.
-- `./mvnw verify` debe pasar en local antes del pull request.
+- New business rule: add a unit test for the aggregate or value object.
+- New or changed endpoint: cover it in `FullApiFlowTest` or in a new API test.
+- `./mvnw verify` must pass locally before you open a pull request.
 
-## API y documentación
+## API and documentation
 
-- Si cambia la API, actualiza `docs/API.md`, regenera `docs/openapi.json` (con la app corriendo: `curl localhost:8080/v3/api-docs > docs/openapi.json`) y anota el cambio en `CHANGELOG.md` bajo **Sin publicar**.
-- Si tomas una decisión de arquitectura, agrega un ADR en `docs/adr` copiando la plantilla.
+- If the API changes, update `docs/API.md`, regenerate `docs/openapi.json` (with the application running: `curl localhost:8080/v3/api-docs > docs/openapi.json`) and record the change in `CHANGELOG.md` under **Unreleased**, adding that section if it does not exist.
+- If you make an architecture decision, add an ADR to `docs/adr` by copying the template.
 
-## Publicar una versión
+## Releasing a version
 
-1. Mueve lo de **Sin publicar** a una versión nueva en `CHANGELOG.md` y actualiza `<version>` en `pom.xml`.
-2. Crea el tag: `git tag v1.1.0 && git push origin v1.1.0`.
-3. GitHub Actions publica la imagen `ghcr.io/<usuario>/<repo>:1.1.0`.
+1. Move the **Unreleased** entries to a new version in `CHANGELOG.md`, and update the version in `pom.xml`, `Dockerfile`, `docker-compose.yml`, the README badge and `docs/API.md`.
+2. Create the tag, for example: `git tag v1.0.0 && git push origin v1.0.0`.
+3. GitHub Actions publishes the image `ghcr.io/<owner>/<repository>:1.0.0`.
 
-## Idioma
+## Language
 
-- **Código en inglés**: clases, paquetes, variables, métodos, comentarios, Javadoc, rutas y campos de la API, tablas, columnas, variables de entorno y claves de configuración.
-- **Lo que ve el usuario en español**: mensajes de error (`detail`), títulos y columnas de reportes, PDF y Excel.
-- Ver [ADR 0013](docs/adr/0013-codigo-en-ingles-interfaz-en-espanol.md).
+- **Code and documentation in English**: classes, packages, variables, methods, comments, Javadoc, API paths and fields, tables, columns, environment variables, configuration keys and every document in the repository.
+- **User-facing text in Spanish**: error messages (`detail`), and the titles and columns of reports, PDF and Excel files.
+- See [ADR 0013](docs/adr/0013-codigo-en-ingles-interfaz-en-espanol.md).

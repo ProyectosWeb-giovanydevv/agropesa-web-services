@@ -1,10 +1,10 @@
-@startuml secuencia-registrar-compra
-title AgroPesa - Registrar una compra
+@startuml register-purchase-sequence
+title AgroPesa - Registering a purchase
 skinparam shadowing false
 autonumber
 
-actor Administrador as adm
-participant "SPA Angular" as spa
+actor Administrator as adm
+participant "Angular SPA" as spa
 participant PurchaseController as ctrl
 participant PurchaseService as svc
 participant "PurchasesAcl\n(Suppliers, Catalog)" as acl
@@ -13,31 +13,31 @@ participant Purchase as agg <<AggregateRoot>>
 participant PurchaseRepository as repo
 database PostgreSQL as db
 
-adm -> spa : llena proveedor y pesas\n(Primera y Pasa)
-spa -> ctrl : POST /api/v1/purchases\n{supplierId, productId, lines[{gradeId, pricePerKg?, weighings[]}]}
+adm -> spa : fills in supplier and weighings\n(first and factory grades)
+spa -> ctrl : POST /api/v1/purchases\n{supplierId, productId, dateTime?, lines[{gradeId, pricePerKg?, weighings[]}]}
 ctrl -> svc : register(PurchaseCommand)
 svc -> acl : supplier(companyId, supplierId)
 acl -> ohs : info(...)
 ohs --> acl : PartnerInfo
 acl --> svc : SupplierRef
-alt proveedor dado de baja
+alt deactivated supplier
   svc --> ctrl : BusinessRuleException INACTIVE_SUPPLIER
   ctrl --> spa : 422 problem+json
 end
-loop por cada bloque con pesas
+loop for each block with weighings
   svc -> acl : grade(gradeId)
-  alt no vino pricePerKg
+  alt pricePerKg not sent
     svc -> acl : currentPrice(gradeId, date)
-    acl --> svc : PricePerKg o vacío (PRICE_REQUIRED)
+    acl --> svc : PricePerKg or empty (PRICE_REQUIRED)
   end
   svc -> svc : new PurchaseLine(id, grade, price, weighings)
 end
 svc -> repo : nextNumber(companyId)
-svc -> agg : Purchase.register(..., lines, now)
-agg -> agg : valida reglas y calcula totales
+svc -> agg : Purchase.register(..., lines, dateTime)
+agg -> agg : validates rules and calculates totals
 svc -> repo : save(purchase)
 repo -> db : INSERT purchase, purchase_line, purchase_weighing
 svc --> ctrl : PurchaseDto
 ctrl --> spa : 201 Created + Location
-spa --> adm : muestra totales y ofrece\nla liquidación en PDF
+spa --> adm : shows the totals and offers\nthe receipt as a PDF
 @enduml

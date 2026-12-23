@@ -33,7 +33,7 @@ public class Sale {
     private DestinationType destination;
     private final UUID productId;
     private SoldGrade grade;
-    private final LocalDateTime soldAt;
+    private LocalDateTime soldAt;
     private PricePerKg price;
     private Kilograms kilograms;
     private List<SaleWeighing> weighings;
@@ -103,11 +103,13 @@ public class Sale {
                 weighings, lots, carryover, notes, status, cancelledAt, cancellationReason);
     }
 
-    /** Corrects the sale, keeping its number, date and time. */
-    public void correct(UUID customerId, DestinationType destination, SoldGrade grade, PricePerKg price,
+    /** Corrects the sale, keeping its number; the date and time may change. */
+    public void correct(UUID customerId, DestinationType destination, SoldGrade grade, LocalDateTime soldAt,
+                        PricePerKg price,
                         Kilograms kilograms, List<SaleWeighing> weighings, List<SettledLot> lots,
                         Carryover carryover, String notes) {
         checkActive();
+        this.soldAt = Guard.notNull(soldAt, "fecha y hora");
         apply(customerId, destination, grade, price, kilograms, weighings, lots, carryover, notes);
     }
 
@@ -214,11 +216,6 @@ public class Sale {
         return carriedOverKilograms.isPositive();
     }
 
-    /** @return the kilograms bought in the lots minus the carry-over: what this sale really settled */
-    public Kilograms settledKilograms() {
-        return Kilograms.of(lotKilograms().value().subtract(carriedOverKilograms.value()));
-    }
-
     /** @return the oldest pickup among the lots, or {@code null} */
     public LocalDateTime firstPickup() {
         return lots.stream().map(SettledLot::purchaseDate).min(LocalDateTime::compareTo).orElse(null);
@@ -293,7 +290,7 @@ public class Sale {
         return grade;
     }
 
-    /** @return date and time set by the system */
+    /** @return date and time of the sale */
     public LocalDateTime soldAt() {
         return soldAt;
     }

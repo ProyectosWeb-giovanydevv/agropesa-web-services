@@ -204,6 +204,19 @@ class FullApiFlowTest {
                  "weighings":[{"kilograms":150,"containerCount":7,"containerType":"CRATE"},{"kilograms":50,"containerCount":2,"containerType":"BOX"}]}"""
                 .formatted(buyer, first)), 201);
         assertThat(num(sale, "$.totalAmount")).isEqualTo(420.0);
+        // Sale date and time: automatic when omitted, editable, never in the future
+        assertThat(JsonPath.<String>read(sale, "$.dateTime")).startsWith(today);
+        String saleId = JsonPath.read(sale, "$.id");
+        String saleBody = """
+                {"customerId":"%s","gradeId":"%s","pricePerKg":2.1,"dateTime":"%s",
+                 "weighings":[{"kilograms":150,"containerCount":7,"containerType":"CRATE"},{"kilograms":50,"containerCount":2,"containerType":"BOX"}]}""";
+        String earlyToday = today + "T00:05:00";
+        String correctedSale = json(put("/api/v1/sales/" + saleId)
+                .content(saleBody.formatted(buyer, first, earlyToday)), 200);
+        assertThat(JsonPath.<String>read(correctedSale, "$.dateTime")).isEqualTo(earlyToday);
+        json(put("/api/v1/sales/" + saleId).content(saleBody.formatted(buyer, first, future)), 422);
+        assertThat(JsonPath.<String>read(json(get("/api/v1/sales/" + saleId), 200), "$.dateTime"))
+                .isEqualTo(earlyToday);
         // A factory is not a buyer
         json(post("/api/v1/sales").content("""
                 {"customerId":"%s","gradeId":"%s","pricePerKg":2,"kilograms":1}""".formatted(factory, first)), 404);

@@ -25,7 +25,8 @@ public final class SaleDtos {
      */
     public record SaleCommand(UUID customerId, UUID productId, UUID gradeId, BigDecimal pricePerKg,
                               BigDecimal kilograms, List<SaleWeighingCommand> weighings, List<UUID> lots,
-                              boolean settleAllPending, BigDecimal carriedOverKilograms, String notes) {
+                              boolean settleAllPending, BigDecimal carriedOverKilograms, String notes,
+                              LocalDateTime dateTime) {
     }
 
     /** Buyer, factory or supplier summary. */

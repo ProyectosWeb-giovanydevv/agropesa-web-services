@@ -1,84 +1,85 @@
-# Arquitectura
+# Architecture
 
-AgroPesa es un **monolito modular**: un solo despliegue (una imagen Docker, una base PostgreSQL) dividido en módulos que corresponden a los **contextos delimitados** del negocio. Cada módulo sigue **Clean Architecture** y se comunica con los demás solo por contratos explícitos.
+AgroPesa is a **modular monolith**: a single deployment (one Docker image, one PostgreSQL database) divided into modules that match the **bounded contexts** of the business. Each module follows **Clean Architecture** and communicates with the others only through explicit contracts.
 
-## Contextos delimitados
+## Bounded contexts
 
-| Módulo | Responsabilidad | Agregados y objetos de valor | Publica para otros |
+| Module | Responsibility | Aggregates and value objects | What it offers to other modules |
 |---|---|---|---|
-| `accounts` | Empresa, administrador y autenticación | `Company`, `Account`; `Ruc`, `Email`, `Logo` | Evento `CompanyRegistered`, membrete para reportes |
-| `partners` | Proveedores, compradores y fábricas | `Partner` (`PartnerType`) | `PartnerService.info/infos` (Open Host Service) |
-| `catalog` | Productos, calidades y precios de compra | `Product`, `Grade`, `PurchasePrice` | `CatalogQueries` (Open Host Service) |
-| `purchases` | Compras pesa por pesa y lotes de pasa | `Purchase` → `PurchaseLine` → `Weighing`; `GradeRef` | Kilos comprados y lotes de fábrica (vía ACL) |
-| `sales` | Ventas a compradores y a fábrica, merma | `Sale`; `SaleWeighing`, `SettledLot`, `SoldGrade` | Kilos vendidos y lotes liquidados (vía ACL) |
-| `inventory` | Stock por calidad y merma manual | `ManualShrinkage` | Stock disponible |
-| `reports` | Inicio y reportes PDF, Excel y JSON | `ReportDocument` (modelo de lectura) | — |
-| `shared` | Núcleo compartido | `Kilograms`, `Money`, `PricePerKg`, `ContainerType`, excepciones | — |
+| `accounts` | Company, administrator and authentication | `Company`, `Account`; `Ruc`, `Email`, `Logo` | `CompanyRegistered` event, letterhead for reports |
+| `partners` | Suppliers, buyers and factories | `Partner` (`PartnerType`) | `PartnerService.info/infos` (Open Host Service) |
+| `catalog` | Products, grades and purchase prices | `Product`, `Grade`, `PurchasePrice` | `CatalogQueries` (Open Host Service) |
+| `purchases` | Purchases weighing by weighing and factory fruit lots | `Purchase` → `PurchaseLine` → `Weighing`; `GradeRef` | Purchased kilograms and factory lots (through ACLs) |
+| `sales` | Sales to buyers and factories, shrinkage and carry-over | `Sale`; `SaleWeighing`, `SettledLot`, `SoldGrade` | Sold kilograms and settled lots (through ACLs) |
+| `inventory` | Stock per grade and manual shrinkage | `ManualShrinkage` | Available stock |
+| `reports` | Dashboard and PDF, Excel and JSON reports | `ReportDocument` (read model) | — |
+| `shared` | Shared kernel | `Kilograms`, `Money`, `PricePerKg`, `ContainerType`, exceptions | — |
 
-## Mapa de contextos
+## Context map
 
 ```
-            CompanyRegistered (evento)
+            CompanyRegistered (event)
  accounts ───────────────────────────────▶ catalog
-    │ membrete                                │ CatalogQueries (OHS)
+    │ letterhead                              │ CatalogQueries (OHS)
     ▼                                         ▼
- reports ◀───── ACL ──── purchases ◀── puerto ┘
-    ▲                    ▲   │ SettledLots (puerto)
+ reports ◀───── ACL ──── purchases ◀── port ──┘
+    ▲                    ▲   │ SettledLots (port)
     │                    │   ▼
-    ├──── ACL ──────── sales ── Stock (puerto) ────────────▶ inventory
+    ├──── ACL ──────── sales ── Stock (port) ──────────────▶ inventory
     │                    ▲                                        │
     └──── ACL ───────────┴──────────── partners (OHS) ◀───────────┘
 ```
 
-- **Cliente–proveedor con ACL**: cuando `sales` necesita saber si hay stock, define el puerto `SalePorts.Stock` en su capa de aplicación y la infraestructura lo implementa llamando a `inventory`. El modelo de `inventory` nunca entra al dominio de `sales`.
-- **Open Host Service**: `catalog` y `partners` exponen consultas estables (`CatalogQueries`, `PartnerService.info`) con DTO propios.
-- **Evento de dominio**: al registrar una empresa, `accounts` publica `CompanyRegistered` y `catalog` crea Maracuyá con las calidades Primera y Fábrica. `accounts` no sabe nada del catálogo.
-- **ACL externa**: `GoogleIdentityAcl` traduce el ID token de Google a `ExternalIdentity`, un concepto del dominio.
+- **Customer–supplier with an ACL**: when `sales` needs to know whether there is stock, it defines the `SalePorts.Stock` port in its application layer, and the infrastructure implements it by calling `inventory`. The `inventory` model never enters the `sales` domain.
+- **Open Host Service**: `catalog` and `partners` expose stable queries (`CatalogQueries`, `PartnerService.info`) with their own DTOs.
+- **Domain event**: when a company signs up, `accounts` publishes `CompanyRegistered` and `catalog` creates passion fruit (`Maracuyá`) with the `Primera` and `Fábrica` grades. `accounts` knows nothing about the catalog.
+- **External ACL**: `GoogleIdentityAcl` translates the Google ID token into `ExternalIdentity`, a domain concept.
 
-## Capas dentro de cada módulo
+## Layers inside each module
 
 ```
-modulo
-├── domain           Agregados, objetos de valor, reglas, puertos de repositorio. Java puro.
-├── application      Casos de uso (servicios), DTO, comandos y puertos hacia otros módulos.
+module
+├── domain           Aggregates, value objects, rules, repository ports. Plain Java.
+├── application      Use cases (services), DTOs, commands and ports to other modules.
 └── infrastructure
-    ├── persistence  Entidades JPA, Spring Data, adaptadores de repositorio (Data Mapper)
-    ├── web          Controladores REST
-    └── acl          Adaptadores hacia otros módulos o servicios externos
+    ├── persistence  JPA entities, Spring Data, repository adapters (Data Mapper)
+    ├── web          REST controllers
+    └── acl          Adapters to other modules or external services
 ```
 
-Regla de dependencia: `infrastructure → application → domain`. El dominio no importa Spring ni JPA.
+Dependency rule: `infrastructure → application → domain`. The domain does not import Spring or JPA.
 
-## Flujo de una compra
+## Purchase flow
 
-1. `PurchaseController` recibe `PurchaseCommand` (proveedor, producto, líneas por calidad con pesas).
-2. `PurchaseService` verifica con los puertos que el proveedor esté activo y obtiene la calidad y el precio vigente desde el catálogo (si no se envió precio).
-3. `Purchase.register(...)` valida las reglas (al menos una línea con pesas, kilos positivos, envases ≥ 1) y calcula totales.
-4. `PurchaseRepository` (adaptador JPA) guarda el agregado completo.
-5. Cada línea de una calidad con `factoryDestination = true` queda como **lote de pasa** pendiente.
+1. `PurchaseController` receives the request and builds a `PurchaseCommand` (supplier, product, optional date and time, lines per grade with weighings).
+2. `PurchaseService` uses the ports to check that the supplier is active and to get the grade and, if no price was sent, the price in force from the catalog.
+3. `Purchase.register(...)` validates the rules (at least one line with weighings, one line per grade, positive kilograms) and calculates the totals.
+4. `PurchaseRepository` (JPA adapter) stores the whole aggregate.
+5. Each line of a grade with `factoryDestination = true` becomes a pending **lot of factory fruit**.
 
-## Flujo de la venta a fábrica
+## Factory sale flow
 
-1. `GET /api/v1/factory/pending` lista los lotes de pasa sin vender.
-2. `POST /api/v1/factory/sales` con los lotes elegidos (o `settleAllPending`) y los kilos de la nueva pesada.
-3. `Sale` calcula la **merma** (kilos comprados de los lotes − kilos vendidos), el porcentaje y los días desde el primer recojo.
-4. Desde ese momento, las compras de esos lotes ya no se pueden corregir ni anular (`LOT_ALREADY_SOLD`).
+1. `GET /api/v1/factory/pending` lists the lots of factory fruit that have not been sold.
+2. `POST /api/v1/factory/sales` receives the chosen lots (or `settleAllPending`), the kilograms of the new weighing and, optionally, the kilograms carried over to the next delivery.
+3. `Sale` calculates the **shrinkage** (kilograms purchased in the lots − kilograms sold − kilograms carried over), its percentage and the days since the first pickup.
+4. From that moment, the purchases of those lots can be neither corrected nor cancelled (`LOT_ALREADY_SOLD`).
+5. The carry-over becomes a pending lot again. Once another sale settles it, the original sale can be neither corrected nor cancelled (`CARRY_OVER_ALREADY_SOLD`).
 
-## Seguridad
+## Security
 
-- Contraseñas con BCrypt (costo 12).
-- Token JWT HS256 de 12 horas, emitido por la propia API, con el claim `companyId`.
-- Login con Google: el frontend obtiene el ID token, la API lo verifica contra las JWKS de Google (emisor y audiencia).
-- Todos los datos se filtran por `companyId`, nunca por un parámetro del cliente.
-- CORS limitado a los orígenes configurados; Swagger apagado en producción por defecto.
+- Passwords hashed with BCrypt (cost 12).
+- 12-hour HS256 JWT issued by the API itself, with the `companyId` claim.
+- Google sign-in: the frontend obtains the ID token and the API verifies it against Google's JWKS (signature, issuer, audience and expiration).
+- All data is filtered by the `companyId` of the token, never by a client parameter.
+- CORS restricted to the configured origins; Swagger disabled by default in production.
 
-## Persistencia
+## Persistence
 
-- Hibernate crea y actualiza el esquema a partir de las entidades JPA (`ddl-auto=update`); las restricciones únicas e índices se declaran con `@Table`.
-- Bloqueo optimista con `@Version` en los agregados.
-- Kilos y montos `NUMERIC(14,2)`, precios por kilo `NUMERIC(12,4)`.
+- Hibernate creates and updates the schema from the JPA entities (`ddl-auto=update`); unique constraints and indexes are declared with `@Table`.
+- Optimistic locking with `@Version` on the aggregates.
+- Kilograms and amounts are `NUMERIC(14,2)`, prices per kilogram `NUMERIC(12,4)`.
 
-## Observabilidad
+## Observability
 
-- `GET /actuator/health` con sondas `liveness` y `readiness` (usadas por el `HEALTHCHECK` de Docker).
-- `GET /actuator/info` con nombre y versión.
+- `GET /actuator/health` with `liveness` and `readiness` probes (the Docker `HEALTHCHECK` uses readiness).
+- `GET /actuator/info` with the name and version.

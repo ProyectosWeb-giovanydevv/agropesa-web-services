@@ -70,13 +70,12 @@ public class PartnerService {
      * @param type     commercial role
      * @param name     name
      * @param document document, or {@code null}
-     * @param phone    phone, or {@code null}
      * @param active   {@code false} when deactivated
      */
-    public record PartnerInfo(UUID id, PartnerType type, String name, String document, String phone, boolean active) {
+    public record PartnerInfo(UUID id, PartnerType type, String name, String document, boolean active) {
 
         static PartnerInfo from(Partner p) {
-            return new PartnerInfo(p.id(), p.type(), p.name(), p.document(), p.phone(), p.active());
+            return new PartnerInfo(p.id(), p.type(), p.name(), p.document(), p.active());
         }
     }
 

@@ -1,60 +1,87 @@
 # Changelog
 
-Todos los cambios importantes de este proyecto se registran aquí.
+All notable changes to this project are documented in this file.
 
-El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Sin publicar]
+## [1.0.0] - 2026-12-22
 
-### Añadido
+First release of the AgroPesa API, the backend for a passion fruit buying business: purchases from farmers with individual weighings, sales to buyers, factory sales with shrinkage control, price history and reports.
 
-- **Compras con fecha y hora editables**: campo opcional `dateTime` (hora de Lima, `yyyy-MM-ddTHH:mm:ss`) en `POST` y `PUT /purchases`. Sin él, al registrar se usa la hora actual y al corregir se conserva la guardada. Una fecha futura responde 422 `FUTURE_DATE`.
-- **Sobrante para la próxima entrega en ventas a fábrica**: campo `carriedOverKilograms`. Merma = almacenado − vendido − sobrante. El sobrante vuelve a `/factory/pending` como lote con `carryOver: true` y lo puede liquidar la siguiente venta. Una venta cuyo sobrante ya se entregó no se puede corregir ni anular (`CARRY_OVER_ALREADY_SOLD`, `editable: false`).
-- Columnas nuevas (nulas, Hibernate las agrega solo): `sale.carried_over_kilograms`, `sale.carried_over_cost`, `sale_lot.carry_over`.
+### Added
 
-## [1.1.0] - 2026-12-04
+#### Accounts and company
 
-### Cambiado
+- Sign-up that creates the administrator account and its company in one step, with an optional RUC (Peruvian taxpayer number) validated by length, prefix and SUNAT check digit.
+- Sign-in with email and password, and with Google. The first Google sign-in creates a company whose profile the user completes later; a verified Google email that matches an existing account is linked to it.
+- Company profile (name, RUC, phone and address) and logo upload (PNG or JPG, up to 1 MB), both printed on the reports.
+- Data isolation per company: every account only sees the records of its own company.
 
-- **Todo el código en inglés** ([ADR 0013](docs/adr/0013-codigo-en-ingles-interfaz-en-espanol.md)): paquete `pe.agropesa`, clases, métodos, variables, comentarios y Javadoc, rutas y campos JSON, enums, códigos de error, tablas y columnas. Lo que ve el usuario (mensajes de error, reportes, PDF y Excel) sigue en español.
-- Rutas nuevas: `/purchases`, `/sales`, `/factory/sales`, `/factory/pending`, `/suppliers`, `/buyers`, `/factories`, `/products`, `/grades`, `/prices`, `/inventory`, `/reports/{type}`, `/company`, `/auth/register`, `/auth/me`. La tabla completa está al final de [docs/API.md](docs/API.md).
-- Anular pasa de `PATCH …/anular {motivo}` a `POST …/cancel {reason}`; el estado es `REGISTERED` o `CANCELLED`.
-- Los errores traen `code` (antes `codigo`) y `fields` (antes `campos`).
-- Variables de entorno: `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS`, `SWAGGER_ENABLED`, `PORT`, `CREATE_DATABASE`, `TOKEN_DURATION`. Claves de configuración bajo `app.security.*`, `app.database.*`, `app.inventory.*` y `app.time-zone`.
-- Artefacto Maven `pe.agropesa:agropesa-api`; clase principal `AgroPesaApplication`. Los archivos descargados se llaman `agropesa-…pdf` / `.xlsx`.
-- Las tablas tienen nombres nuevos (`purchase`, `purchase_line`, `sale`…): una base creada con la 1.0.0 no se reutiliza.
-- El diagrama del modelo de datos se genera a partir de las tablas reales que crea Hibernate.
+#### Suppliers, buyers and factories
 
-## [1.0.1] - 2026-12-04
+- Suppliers (farmers), buyers and factories with document, phone, address and notes, plus search by name or document.
+- Deactivation and reactivation instead of deletion, so the history is always kept.
 
-### Cambiado
+#### Products, grades and prices
 
-- **Rutas versionadas:** todos los endpoints pasan de `/api/...` a `/api/v1/...` (por ejemplo `/api/v1/compras`).
-- La configuración pasa de `application.yml` a `application.properties`, `application-dev.properties` y `application-prod.properties`. Desarrollo usa PostgreSQL local; H2 queda solo para los tests.
-- Si la base de datos PostgreSQL no existe, la app la crea al arrancar (hoy `app.database.create-if-missing`); luego Hibernate crea las tablas.
-- Se quita Flyway: Hibernate crea y actualiza las tablas (`ddl-auto=update` en dev y prod, `create-drop` en tests). Las restricciones únicas e índices se declaran en las entidades JPA.
-- En producción las variables `DB_URL`, `DB_USUARIO`, `DB_CLAVE`, `JWT_SECRETO` y `ORIGENES_CORS` son obligatorias.
-- La liquidación del agricultor y el comprobante de compra muestran el cálculo de cada calidad (kilos × precio = importe) y la suma de las calidades en el total de cada compra.
+- Editable products and grades. Every new company starts with passion fruit (`Maracuyá`) and two grades: first grade (`Primera`), sold to buyers, and factory grade (`Fábrica`), sold to factories.
+- Purchase prices per grade with an effective date, full history and correction of mistyped prices.
 
-## [1.0.0] - 2026-12-04
+#### Purchases
 
-Primera versión.
+- Purchases with one line per grade and any number of weighings per line, each with its kilograms, container count and container type (`BOX` or `CRATE`). The server calculates every total.
+- Price per line taken from the price in force, or typed for that purchase.
+- Optional `dateTime` (Lima time) when registering or correcting a purchase. Without it, the current time is used when registering and the stored one is kept when correcting. Future dates are rejected with `FUTURE_DATE`.
+- Correction, and cancellation with a reason. A purchase whose factory fruit has already been sold can be neither corrected nor cancelled.
+- Purchase receipt with every weighing, as PDF, Excel or JSON.
 
-### Agregado
+#### Sales to buyers
 
-- **Cuentas**: registro de la empresa (nombre, RUC opcional validado con dígito verificador de SUNAT, teléfono, dirección y logo), inicio de sesión con correo y contraseña y con Google, token JWT de 12 horas.
-- **Socios**: proveedores (agricultores), compradores y fábricas, con búsqueda, dar de baja y reactivar.
-- **Catálogo y precios**: productos y calidades editables (Maracuyá con Primera y Fábrica se crean al registrar la empresa), precios de compra por calidad con historial y corrección.
-- **Compras**: registro con bloques por calidad (Primera y Pasa) y pesas con kilos, cantidad de envases y tipo (caja o jaba); totales automáticos, precio prellenado y editable, corrección y anulación con motivo, comprobante de liquidación para el agricultor.
-- **Ventas**: ventas a compradores con kilos y precio del día, pesas opcionales, control de stock.
-- **Fábrica**: pasa pendiente por lotes, venta a fábrica que liquida lotes, merma en kilos y porcentaje, días desde el primer recojo y comparativa compra contra venta.
-- **Inventario**: stock por calidad y merma manual.
-- **Inicio**: precio del día con variación porcentual y mini historial, resumen del día y del mes, últimas compra y venta, mejores agricultores del mes.
-- **Reportes** en JSON, PDF y Excel con el membrete de la empresa: liquidación de agricultores, compras, ventas, fábrica y merma, ranking de proveedores y resumen general.
-- Errores en formato RFC 9457 con campo `codigo`.
-- PostgreSQL en producción.
-- Dockerfile multietapa, `docker-compose.yml` con PostgreSQL, CI en GitHub Actions (tests en H2 y PostgreSQL, construcción de la imagen) y publicación de la imagen en GHCR al crear un tag.
-- Documentación: README, contrato de la API, OpenAPI, ADRs, diagramas UML en PlantUML y modelo C4 en Structurizr DSL.
+- Sales with the price agreed with the buyer and either a total weight or separate weighings.
+- Stock check that prevents selling more than what is available (configurable).
+- Optional `dateTime` with the same rules as purchases, correction, and cancellation with a reason.
 
-[1.1.0]: https://github.com/OWNER/agropesa-backend/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/OWNER/agropesa-backend/releases/tag/v1.0.0
+#### Factory sales and shrinkage
+
+- Pending factory fruit: the lots bought and not sold yet, with total kilograms, cost and days in stock.
+- Factory sales that settle the chosen lots, or every pending lot, and calculate the shrinkage in kilograms and as a percentage, the average days in stock and the days since the first pickup.
+- Carry-over for the next delivery (`carriedOverKilograms`): fruit that is not delivered is not counted as shrinkage and becomes a pending lot that a later sale can settle.
+- Comparison endpoint that shows stored against sold kilograms, shrinkage, cost and result before saving the sale.
+- Optional `dateTime`, correction, and cancellation with a reason, which returns the lots to pending. A sale whose carry-over has already been sold can be neither corrected nor cancelled.
+
+#### Inventory
+
+- Stock per grade, always calculated from purchases, sales, settled lots and shrinkage.
+- Manual shrinkage with a reason for damaged or discarded fruit, which can be cancelled.
+
+#### Dashboard and reports
+
+- Dashboard in a single request: current prices with their trend, totals for the day and the month, stock, pending factory fruit, latest purchase and sale, 30-day series and top suppliers of the month.
+- Reports as JSON, PDF and Excel with the company letterhead: farmer settlement, purchases, sales, factory and shrinkage, ranking, and general summary.
+- Report filters by supplier, buyer or factory, grade and container type, depending on the report, over date ranges of up to 400 days.
+
+#### API
+
+- Versioned REST API under `/api/v1`, with paginated lists and filters.
+- Errors in the RFC 9457 format (`application/problem+json`) with a stable `code`, a user-facing `detail` message in Spanish and, for validation errors, a `fields` map.
+- OpenAPI specification and Swagger UI.
+- Health and info endpoints, with liveness and readiness probes.
+
+#### Platform
+
+- Java 25 and Spring Boot 4.1, organized as a modular monolith with Clean Architecture.
+- PostgreSQL 17, with the database created automatically on startup when it does not exist and the tables managed by Hibernate.
+- `dev` and `prod` profiles. Production is configured through environment variables and does not start if a required one is missing.
+- Multi-stage Dockerfile and `docker-compose.yml` with PostgreSQL.
+- GitHub Actions workflows that run the tests on H2 and PostgreSQL, build the Docker image, and publish it to GitHub Container Registry when a version tag is pushed.
+- Documentation: README, API contract, architecture overview, architecture decision records, UML diagrams and C4 model.
+
+### Security
+
+- Stateless authentication with signed JWTs (HS256) that expire after 12 hours by default.
+- Passwords hashed with BCrypt (cost 12).
+- Google ID tokens verified by signature, issuer, audience and expiration.
+- CORS restricted to the configured origins, and Swagger UI disabled by default in production.
+- Error responses that never expose stack traces.
+
+[1.0.0]: https://github.com/ProyectosWeb-giovanydevv/agropesa-web-services/releases/tag/v1.0.0

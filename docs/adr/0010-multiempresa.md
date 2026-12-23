@@ -1,17 +1,17 @@
-# 0010. Datos separados por empresa desde la versión 1
+# 0010. Data separated by company from the first version
 
-- Estado: Aceptada
-- Fecha: 2026-12-04
+- Status: Accepted
+- Date: 2026-12-04
 
-## Contexto
+## Context
 
-Hoy hay un solo negocio, pero el sistema podría ofrecerse a otros acopiadores.
+Today there is a single business, but the system could be offered to other fruit buyers.
 
-## Decisión
+## Decision
 
-Todas las tablas de negocio tienen `company_id`. La empresa se toma siempre del claim `companyId` del token (`UsuarioActual`), nunca de un parámetro del cliente.
+All business data belongs to a company through `company_id`. The company is always taken from the `companyId` claim of the token (`CurrentUser`), never from a client parameter.
 
-## Consecuencias
+## Consequences
 
-- Agregar otra empresa no requiere migrar datos.
-- Cada consulta filtra por empresa; los tests verifican el aislamiento.
+- Adding another company does not require migrating data.
+- Every query filters by company; the tests verify the isolation.
