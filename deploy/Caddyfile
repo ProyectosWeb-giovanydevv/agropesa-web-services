@@ -1,0 +1,25 @@
+{
+	# HTTP/3 needs UDP port 443, which the default Google Cloud HTTPS rule does not open.
+	servers {
+		protocols h1 h2
+	}
+}
+
+# DOMAIN comes from .env. Caddy redirects HTTP to HTTPS and manages the certificate.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# ">" sets the header on the final response, replacing the one from Nginx or the API.
+	header {
+		>Strict-Transport-Security "max-age=31536000"
+		>X-Content-Type-Options "nosniff"
+		>X-Frame-Options "DENY"
+		>Referrer-Policy "strict-origin-when-cross-origin"
+		>Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# Allows the Google sign-in popup to answer the page.
+		>Cross-Origin-Opener-Policy "same-origin-allow-popups"
+		-Server
+	}
+
+	reverse_proxy frontend:80
+}

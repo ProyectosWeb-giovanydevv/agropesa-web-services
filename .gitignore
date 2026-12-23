@@ -6,3 +6,7 @@ data/
 *.iml
 .vscode/
 .DS_Store
+
+# Production secrets and database dumps
+deploy/.env
+deploy/backups/

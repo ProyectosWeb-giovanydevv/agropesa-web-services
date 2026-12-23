@@ -161,9 +161,11 @@ Errors follow RFC 9457 (`application/problem+json`), with a stable `code` in Eng
 
 ## Deployment
 
-Recommended: a small VPS (2 GB of RAM) with Docker Compose, the frontend served by Nginx, and HTTPS with Let's Encrypt (Caddy and Traefik handle it automatically). Managed alternatives: Railway or Render with their hosted PostgreSQL. When a `vX.Y.Z` tag is pushed, GitHub Actions builds the image and publishes it to `ghcr.io`.
+Recommended: one small VM (2 GB of RAM) that runs everything with Docker Compose: PostgreSQL, the API, the frontend served by Nginx, automatic HTTPS with Caddy, and daily backups. The files are in [`deploy/`](deploy) and the step-by-step guide for Google Cloud is in [docs/deployment.md](docs/deployment.md).
 
-Remember to schedule PostgreSQL backups (a daily `pg_dump` stored outside the server).
+Managed alternatives: Railway or Render with their hosted PostgreSQL. When a `vX.Y.Z` tag is pushed, GitHub Actions builds the image and publishes it to `ghcr.io`.
+
+The production stack creates a daily `pg_dump` on the server and keeps the last 14 days. Remember to store copies outside the server too.
 
 ## Documentation
 
@@ -172,6 +174,7 @@ Remember to schedule PostgreSQL backups (a daily `pg_dump` stored outside the se
 - [UML diagrams (PlantUML)](docs/uml)
 - [C4 model (Structurizr DSL)](docs/c4/workspace.dsl)
 - [API contract](docs/API.md)
+- [Deployment guide](docs/deployment.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
 - [Security](SECURITY.md)
