@@ -22,7 +22,7 @@ class AccountAccessService implements AccountAccess {
     public Optional<Grant> verify(UUID accountId) {
         return accounts.findAccessState(accountId).map(state -> {
             state.ensureAllowed();
-            return new Grant(state.role().name());
+            return new Grant(state.role().name(), state.mustChangePassword());
         });
     }
 }

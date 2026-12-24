@@ -8,10 +8,12 @@ import pe.agropesa.shared.domain.ForbiddenException;
  *
  * @param role          role of the account
  * @param active        whether the account is enabled
+ * @param mustChangePassword whether the password is temporary
  * @param companyStatus status of its company
  * @param statusReason  reason of that status, or {@code null}
  */
-public record AccessState(AccountRole role, boolean active, CompanyStatus companyStatus, String statusReason) {
+public record AccessState(AccountRole role, boolean active, boolean mustChangePassword, CompanyStatus companyStatus,
+                          String statusReason) {
 
     /**
      * @param account account that signs in
@@ -19,7 +21,8 @@ public record AccessState(AccountRole role, boolean active, CompanyStatus compan
      * @return the state of both
      */
     public static AccessState of(Account account, Company company) {
-        return new AccessState(account.role(), account.active(), company.status(), company.statusReason());
+        return new AccessState(account.role(), account.active(), account.mustChangePassword(), company.status(),
+                company.statusReason());
     }
 
     /**

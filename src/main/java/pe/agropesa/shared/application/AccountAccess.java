@@ -19,7 +19,8 @@ public interface AccountAccess {
 
     /**
      * @param role role name stored for the account (never the one in the token)
+     * @param mustChangePassword whether the password is temporary and only changing it is allowed
      */
-    record Grant(String role) {
+    record Grant(String role, boolean mustChangePassword) {
     }
 }

@@ -16,7 +16,8 @@ interface SpringDataAccounts extends JpaRepository<AccountJpa, UUID> {
     Optional<AccountJpa> findByGoogleSubject(String googleSubject);
 
     @Query("""
-            select a.role as role, a.active as active, c.status as status, c.statusReason as statusReason
+            select a.role as role, a.active as active, a.mustChangePassword as mustChangePassword,
+                   c.status as status, c.statusReason as statusReason
             from AccountJpa a left join CompanyJpa c on c.id = a.companyId
             where a.id = :id""")
     Optional<AccessRow> findAccessRow(@Param("id") UUID id);
@@ -26,6 +27,8 @@ interface SpringDataAccounts extends JpaRepository<AccountJpa, UUID> {
         AccountRole getRole();
 
         Boolean getActive();
+
+        Boolean getMustChangePassword();
 
         CompanyStatus getStatus();
 

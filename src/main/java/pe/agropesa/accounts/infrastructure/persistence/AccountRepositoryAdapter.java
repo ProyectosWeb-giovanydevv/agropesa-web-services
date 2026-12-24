@@ -37,7 +37,7 @@ class AccountRepositoryAdapter implements AccountRepository {
     @Override
     public Optional<AccessState> findAccessState(UUID id) {
         return accounts.findAccessRow(id).map(row -> new AccessState(roleOf(row.getRole()), isActive(row.getActive()),
-                CompanyRepositoryAdapter.statusOf(row.getStatus()), row.getStatusReason()));
+                Boolean.TRUE.equals(row.getMustChangePassword()), CompanyRepositoryAdapter.statusOf(row.getStatus()), row.getStatusReason()));
     }
 
     @Override

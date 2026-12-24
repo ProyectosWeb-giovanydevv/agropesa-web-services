@@ -23,6 +23,7 @@ import pe.agropesa.accounts.domain.ExternalIdentityVerifier;
 import pe.agropesa.accounts.domain.InvalidCredentialsException;
 import pe.agropesa.accounts.domain.LogoRepository;
 import pe.agropesa.accounts.domain.PasswordHasher;
+import pe.agropesa.accounts.domain.PasswordPolicy;
 import pe.agropesa.accounts.domain.Ruc;
 import pe.agropesa.accounts.domain.ServiceUnavailableException;
 import pe.agropesa.shared.domain.ConflictException;
@@ -30,14 +31,10 @@ import pe.agropesa.shared.domain.ForbiddenException;
 import pe.agropesa.shared.domain.Guard;
 import pe.agropesa.shared.domain.NotFoundException;
 
-/** Use cases: sign up, sign in with email and password, sign in with Google and read the current session. */
+/** Use cases: sign up, sign in with email and password, sign in with Google, read the current session
+ * and change the password. */
 @Service
 public class AuthenticationService {
-
-    /** Minimum password length. */
-    static final int PASSWORD_MIN = 8;
-    /** Maximum password length. */
-    static final int PASSWORD_MAX = 100;
 
     private final AccountRepository accounts;
     private final CompanyRepository companies;
@@ -74,7 +71,7 @@ public class AuthenticationService {
         if (accounts.findByEmail(email).isPresent()) {
             throw new ConflictException("EMAIL_ALREADY_REGISTERED", "Ya existe una cuenta con ese correo");
         }
-        validatePassword(command.password());
+        PasswordPolicy.check(command.password());
         Ruc ruc = Ruc.optional(command.ruc());
         if (ruc != null && companies.existsByRuc(ruc.number(), null)) {
             throw new ConflictException("RUC_ALREADY_REGISTERED", "Ya hay una empresa registrada con ese RUC");
@@ -159,9 +156,29 @@ public class AuthenticationService {
      */
     @Transactional(readOnly = true)
     public SessionDto currentSession(UUID accountId) {
-        Account account = accounts.findById(accountId)
-                .orElseThrow(() -> new NotFoundException("ACCOUNT", "la cuenta", accountId));
+        Account account = load(accountId);
         return session(account, companyOf(account));
+    }
+
+    /**
+     * Changes the password of the signed-in user. A temporary password stops being temporary.
+     *
+     * @param accountId       authenticated account
+     * @param currentPassword password in use
+     * @param newPassword     new password, with the same rules as in the sign-up
+     */
+    @Transactional
+    public void changePassword(UUID accountId, String currentPassword, String newPassword) {
+        Account account = load(accountId);
+        Guard.check(account.hasPassword(), "PASSWORD_NOT_SET",
+                "Esta cuenta inicia sesión con Google y no tiene contraseña");
+        Guard.check(passwordHasher.matches(currentPassword, account.passwordHash()), "CURRENT_PASSWORD_INCORRECT",
+                "La contraseña actual no es correcta");
+        PasswordPolicy.check(newPassword);
+        Guard.check(!newPassword.equals(currentPassword), "PASSWORD_UNCHANGED",
+                "La nueva contraseña debe ser distinta de la actual");
+        account.changePassword(passwordHasher.hash(newPassword));
+        accounts.save(account);
     }
 
     private SessionDto signIn(Account account, LocalDateTime now) {
@@ -188,10 +205,8 @@ public class AuthenticationService {
                 CompanyDto.from(company, logos.findByCompany(company.id()).isPresent()));
     }
 
-    private static void validatePassword(String password) {
-        Guard.check(password != null && password.length() >= PASSWORD_MIN && password.length() <= PASSWORD_MAX,
-                "WEAK_PASSWORD", "La contraseña debe tener entre 8 y 100 caracteres");
-        Guard.check(password.chars().anyMatch(Character::isLetter) && password.chars().anyMatch(Character::isDigit),
-                "WEAK_PASSWORD", "La contraseña debe tener al menos una letra y un número");
+    private Account load(UUID accountId) {
+        return accounts.findById(accountId)
+                .orElseThrow(() -> new NotFoundException("ACCOUNT", "la cuenta", accountId));
     }
 }

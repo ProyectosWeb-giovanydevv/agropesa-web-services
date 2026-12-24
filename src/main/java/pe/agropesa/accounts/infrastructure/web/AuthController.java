@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -46,6 +47,11 @@ class AuthController {
     record LoginRequest(@NotBlank String email, @NotBlank String password) {
     }
 
+    /** Password change. */
+    record ChangePasswordRequest(@NotBlank String currentPassword,
+                                 @NotBlank @Size(min = 8, max = 100) String newPassword) {
+    }
+
     /** Google sign-in. */
     record GoogleLoginRequest(@NotBlank String idToken) {
     }
@@ -74,5 +80,12 @@ class AuthController {
     @GetMapping("/me")
     SessionDto me() {
         return service.currentSession(currentUser.accountId());
+    }
+
+    @Operation(summary = "Change the own password. Required after signing in with a temporary password")
+    @PatchMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        service.changePassword(currentUser.accountId(), request.currentPassword(), request.newPassword());
     }
 }

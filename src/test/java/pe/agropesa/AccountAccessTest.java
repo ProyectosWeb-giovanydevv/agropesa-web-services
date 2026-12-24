@@ -2,6 +2,7 @@ package pe.agropesa;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -145,6 +146,37 @@ class AccountAccessTest {
         String token = token();
         jdbc.update("delete from account where email = ?", email);
         suppliers(token).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    ResultActions changePassword(String token, String current, String next) throws Exception {
+        return mvc.perform(patch("/api/v1/auth/me/password").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"" + current + "\",\"newPassword\":\"" + next + "\"}"));
+    }
+
+    @Test
+    void aTemporaryPasswordOnlyAllowsChangingIt() throws Exception {
+        company(company -> company.approve(NOW));
+        account(account -> account.assignTemporaryPassword(account.passwordHash()));
+        String token = JsonPath.read(login().andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.mustChangePassword").value(true))
+                .andReturn().getResponse().getContentAsString(), "$.token");
+        forbidden(suppliers(token), "PASSWORD_CHANGE_REQUIRED");
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+
+        changePassword(token, "otra-clave1", "nueva-clave1").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("CURRENT_PASSWORD_INCORRECT"));
+        changePassword(token, "maracuya2026", "solamenteletras").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("WEAK_PASSWORD"));
+        changePassword(token, "maracuya2026", "maracuya2026").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("PASSWORD_UNCHANGED"));
+        changePassword(token, "maracuya2026", "nueva-clave1").andExpect(status().isNoContent());
+
+        suppliers(token).andExpect(status().isOk());
+        login().andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"nueva-clave1\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.user.mustChangePassword").value(false));
     }
 
     /** Rows written by version 1.0 have null in the columns added later. */
