@@ -7,7 +7,7 @@
 | Context | Administrator, farmers, buyers, factory, Google Identity and GitHub |
 | Containers | Web application (Angular), API (Spring Boot) and PostgreSQL |
 | Components | The modules of the modular monolith and how they integrate (ACLs, ports, event) |
-| Deployment | VPS with Docker Compose, HTTPS proxy, backend and database |
+| Deployment | Frontend on Cloudflare Pages; Caddy (HTTPS), backend, database and backups with Docker Compose on a Google Cloud VM |
 
 ## How to view it
 

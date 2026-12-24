@@ -13,7 +13,7 @@
 
     <groupId>pe.agropesa</groupId>
     <artifactId>agropesa-api</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.1</version>
     <name>agropesa-api</name>
     <description>AgroPesa API: purchases with weighings, sales, factory shrinkage and reports for a passion fruit buying business.</description>
 

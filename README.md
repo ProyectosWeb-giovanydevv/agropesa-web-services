@@ -2,7 +2,7 @@
 
 > Backend that keeps the accounts of a passion fruit buying business (and, later on, of any fruit): purchases from farmers recorded weighing by weighing, sales to buyers, factory sales with shrinkage control, price history, and PDF and Excel reports.
 
-![Version](https://img.shields.io/badge/version-1.0.0-4B1D52)
+![Version](https://img.shields.io/badge/version-1.0.1-4B1D52)
 ![Java](https://img.shields.io/badge/Java-25-orange)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-336791)
@@ -161,7 +161,7 @@ Errors follow RFC 9457 (`application/problem+json`), with a stable `code` in Eng
 
 ## Deployment
 
-Recommended: one small VM (2 GB of RAM) that runs everything with Docker Compose: PostgreSQL, the API, the frontend served by Nginx, automatic HTTPS with Caddy, and daily backups. The files are in [`deploy/`](deploy) and the step-by-step guide for Google Cloud is in [docs/deployment.md](docs/deployment.md).
+Recommended: one small VM (2 GB of RAM) that runs PostgreSQL, the API, automatic HTTPS with Caddy, and daily backups with Docker Compose. The frontend is hosted separately on Cloudflare Pages. The files are in [`deploy/`](deploy) and the step-by-step guide for Google Cloud is in [docs/deployment.md](docs/deployment.md).
 
 Managed alternatives: Railway or Render with their hosted PostgreSQL. When a `vX.Y.Z` tag is pushed, GitHub Actions builds the image and publishes it to `ghcr.io`.
 

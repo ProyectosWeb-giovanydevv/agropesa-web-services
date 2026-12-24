@@ -1,12 +1,23 @@
 # Deployment guide: one Google Cloud VM
 
-This guide runs the whole system on a single VM with Docker Compose:
+This guide runs the API and its database on a single VM with Docker Compose. The Angular frontend is **not** on the VM: it is hosted on Cloudflare Pages and calls the API over HTTPS.
 
 ```
-Internet ──► Caddy (80/443, HTTPS) ──► frontend (Nginx) ──► backend (Spring Boot) ──► PostgreSQL
-                                                                                         ▲
-                                                                       backup (daily dump)
+Browser ──► Cloudflare Pages (Angular frontend, https://agropesa.pages.dev)
+   │
+   │  https://DOMAIN/api/v1/...
+   ▼
+┌─ Google Cloud VM ───────────────────────────────────────────────────┐
+│  Caddy (80/443, HTTPS) ──► backend (Spring Boot) ──► PostgreSQL     │
+│                                                          ▲          │
+│                                        backup (daily dump)          │
+└─────────────────────────────────────────────────────────────────────┘
 ```
+
+To publish the frontend, follow the documentation of the [frontend repository](https://github.com/ProyectosWeb-giovanydevv/agropesa-web-application#readme). The two sides must point to each other:
+
+- The frontend calls the API at `https://DOMAIN/api/v1` (`apiUrl` in its `src/environments/environment.ts`).
+- The API accepts the frontend because its Cloudflare Pages URL is in `CORS_ALLOWED_ORIGINS` ([step 6](#6-configure-the-env-file)).
 
 Only Caddy is reachable from the internet. The files are in [`deploy/`](../deploy).
 
@@ -18,7 +29,7 @@ You need an **e2-small** VM (2 GB of RAM) with **Ubuntu 24.04 LTS (x86/64)** and
 
 1. **Allow web traffic.** Open *Compute Engine > VM instances*, select the VM, click **Edit**, and under *Networking > Firewalls* tick **Allow HTTP traffic** and **Allow HTTPS traffic**. Save.
 2. **Reserve the IP address.** Otherwise it changes when the VM stops. Go to *VPC network > IP addresses*, find the external address used by the VM, open its menu and choose **Promote to static IP address**. Write this IP down.
-3. **Check the disk size.** Google's default is 10 GB, which is too tight for building the images. If yours is smaller than 20 GB, go to *Compute Engine > Disks*, open the disk, click **Edit**, enter 20 and save. Then restart the VM: Ubuntu expands the file system on startup.
+3. **Check the disk size.** Google's default is 10 GB, which is too tight for building the image. If yours is smaller than 20 GB, go to *Compute Engine > Disks*, open the disk, click **Edit**, enter 20 and save. Then restart the VM: Ubuntu expands the file system on startup.
 
 ## 2. Connect by SSH
 
@@ -33,7 +44,7 @@ If the upgrade asks for a restart, run `sudo reboot` and connect again after a m
 
 ## 3. Add 2 GB of swap
 
-The builds need more memory than the VM has. Swap uses the disk as extra memory.
+The build needs more memory than the VM has. Swap uses the disk as extra memory.
 
 ```bash
 sudo fallocate -l 2G /swapfile
@@ -86,14 +97,13 @@ docker run --rm hello-world
 docker compose version
 ```
 
-## 5. Clone both repositories side by side
+## 5. Clone the backend repository
 
-The folders must be named `backend` and `frontend`. The commands use the `develop` branch; replace it if you deploy from another one.
+Only the backend goes on the VM. The command uses the `develop` branch; replace it if you deploy from another one.
 
 ```bash
 mkdir -p ~/agropesa && cd ~/agropesa
 git clone -b develop https://github.com/ProyectosWeb-giovanydevv/agropesa-web-services.git backend
-git clone -b develop https://github.com/ProyectosWeb-giovanydevv/agropesa-web-application.git frontend
 ```
 
 Everything you deploy must be pushed to that branch first, including the `deploy` folder.
@@ -114,25 +124,28 @@ nano .env
 | `DOMAIN` | The public address, without `https://` (see below) |
 | `DB_PASSWORD` | The first generated value |
 | `JWT_SECRET` | The second generated value |
+| `CORS_ALLOWED_ORIGINS` | The Cloudflare Pages URL of the frontend, with `https://` and without a final slash |
 | `GOOGLE_CLIENT_ID` | Your Google client ID, or empty to disable Google sign-in (see [section 8](#8-google-sign-in-optional)) |
 
-The other variables work as they are. In nano, save with `Ctrl+O`, `Enter`, and exit with `Ctrl+X`.
+The other variables work as they are. If you do not know the Cloudflare Pages URL yet, keep the example, correct it once the frontend is published, and apply the change with `docker compose -f docker-compose.prod.yml up -d`.
+
+`CORS_ALLOWED_ORIGINS` accepts several addresses separated by commas, for example a custom domain. Cloudflare Pages preview addresses (`https://<hash>.agropesa.pages.dev`) are different origins and are blocked unless you add them.
+
+In nano, save with `Ctrl+O`, `Enter`, and exit with `Ctrl+X`.
 
 **Choosing `DOMAIN`:**
 
 - **Without a domain:** write the static IP with dashes, followed by `.sslip.io`. For the IP `203.0.113.10`, use `203-0-113-10.sslip.io`. It is free and needs no registration.
-- **With your own domain:** create an `A` record that points to the static IP, wait until it resolves, and use that name (for example `app.your-domain.pe`).
+- **With your own domain:** create an `A` record that points to the static IP, wait until it resolves, and use that name (for example `api.your-domain.pe`).
 
 Set `DB_PASSWORD` before the first start. PostgreSQL stores it when the database is created, and changing `.env` later does not change it.
 
 ## 7. Start the system
 
-The first time, build the images one at a time so the VM does not run out of memory. This can take a while on a small VM.
+The first build can take a while on a small VM.
 
 ```bash
 cd ~/agropesa/backend/deploy
-docker compose -f docker-compose.prod.yml build backend
-docker compose -f docker-compose.prod.yml build frontend
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
@@ -142,7 +155,9 @@ Check the result:
 docker compose -f docker-compose.prod.yml ps
 ```
 
-`db`, `backend` and `frontend` should be `healthy`; `caddy` and `backup` should be `Up`. Open `https://DOMAIN` in the browser and create the administrator account.
+`db` and `backend` should be `healthy` (the backend can take a few minutes); `caddy` and `backup` should be `Up`. Then open `https://DOMAIN/actuator/health` in the browser: it should show `"status":"UP"`.
+
+The VM only serves the API, so `https://DOMAIN` by itself answers with a 401 error. That is expected. Once the frontend is published, open its Cloudflare Pages URL and create the administrator account.
 
 ### Logs
 
@@ -155,21 +170,22 @@ docker compose -f docker-compose.prod.yml logs --tail 50 caddy
 
 | Symptom | What to check |
 |---|---|
-| The page does not open | HTTP and HTTPS are allowed in the VM (step 1), and `DOMAIN` matches the static IP |
+| `https://DOMAIN/actuator/health` does not open | HTTP and HTTPS are allowed in the VM (step 1), and `DOMAIN` matches the static IP |
 | Certificate error | `logs caddy`. Port 80 must be open and `DOMAIN` must resolve to the VM |
 | `backend` is `unhealthy` or restarts | `logs backend`. Usually a missing variable or a `DB_PASSWORD` changed after the first start |
 | A build stops with `Killed` | Swap is missing (step 3) |
 | `no space left on device` | `df -h /`, then `docker image prune -f` and `docker builder prune -f` |
-| Error 502 | The backend is still starting. If it stays, run `docker compose -f docker-compose.prod.yml restart frontend` |
+| Error 502 | The backend is still starting. If it stays, check `logs backend` |
+| The frontend opens but cannot connect, and the browser console mentions CORS | `CORS_ALLOWED_ORIGINS` must match the address of the frontend exactly. After changing it, run `docker compose -f docker-compose.prod.yml up -d` |
 
 ## 8. Google sign-in (optional)
 
 1. In the Google Cloud console, open *APIs & Services > Credentials* and select the OAuth 2.0 client ID (type *Web application*).
-2. Under **Authorized JavaScript origins**, add `https://DOMAIN` with your real address and no trailing slash. Save. If Google does not accept the `sslip.io` address, use your own domain.
-3. Set the client ID in **both** places:
+2. Under **Authorized JavaScript origins**, add the Cloudflare Pages URL of the frontend (for example `https://agropesa.pages.dev`), with no trailing slash. **Do not use the VM domain**: the sign-in button is on the frontend. If the frontend has a custom domain, add it too. Save.
+3. Set the same client ID in **both** places:
    - `GOOGLE_CLIENT_ID` in `deploy/.env` on the VM.
    - `googleClientId` in the frontend file `src/environments/environment.ts`. Change it on your PC, commit it and push it. The client ID is public, not a secret.
-4. Update the system as described below.
+4. Update the VM as described below. Cloudflare Pages publishes the frontend separately.
 
 ## 9. Update to a new version
 
@@ -177,16 +193,13 @@ Push the changes from your PC, then on the VM:
 
 ```bash
 cd ~/agropesa/backend && git pull
-cd ~/agropesa/frontend && git pull
 cd ~/agropesa/backend/deploy
-docker compose -f docker-compose.prod.yml build backend
-docker compose -f docker-compose.prod.yml build frontend
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml restart caddy backup
 docker image prune -f
 ```
 
-The site is unavailable for a short time while the backend restarts. The data is kept.
+The API is unavailable for a short time while the backend restarts. The data is kept.
 
 Restarting `caddy` and `backup` loads any change in `Caddyfile` or `backup.sh`. It also creates a new backup.
 
@@ -242,7 +255,6 @@ Run the commands one by one and stop if any of them fails.
    ```bash
    docker compose -f docker-compose.prod.yml exec -T backup gunzip -c /backups/$FILE | docker compose -f docker-compose.prod.yml exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d agropesa'
    docker compose -f docker-compose.prod.yml start backend
-   docker compose -f docker-compose.prod.yml restart frontend
    ```
 
 ## Stop the system

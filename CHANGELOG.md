@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-24
+
+### Added
+
+- Test that covers CORS with several origins, the `Authorization` header and every HTTP method used by the API.
+
+### Changed
+
+- The production deployment runs only the database, the backend, Caddy and the backups on the VM. The frontend is served from Cloudflare Pages.
+- Caddy proxies directly to the backend.
+- `CORS_ALLOWED_ORIGINS` is required in the production Docker Compose file. It no longer defaults to `https://DOMAIN`.
+
+### Documentation
+
+- Deployment guide, README and C4 model updated for the new deployment.
+
 ## [1.0.0] - 2026-12-22
 
 First release of the AgroPesa API, the backend for a passion fruit buying business: purchases from farmers with individual weighings, sales to buyers, factory sales with shrinkage control, price history and reports.
@@ -84,4 +100,5 @@ First release of the AgroPesa API, the backend for a passion fruit buying busine
 - CORS restricted to the configured origins, and Swagger UI disabled by default in production.
 - Error responses that never expose stack traces.
 
+[1.0.1]: https://github.com/ProyectosWeb-giovanydevv/agropesa-web-services/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/ProyectosWeb-giovanydevv/agropesa-web-services/releases/tag/v1.0.0
