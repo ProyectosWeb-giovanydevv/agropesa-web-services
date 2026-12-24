@@ -27,10 +27,10 @@ workspace "AgroPesa" "Purchases, sales and shrinkage system for a passion fruit 
 
             api = container "AgroPesa API" "REST API. Modular monolith with one module per bounded context." "Java 25, Spring Boot 4" {
                 group "Core" {
-                    security = component "Security" "Validates the JWT, extracts companyId (tenant), and handles CORS and RFC 9457 errors." "Spring Security, OAuth2 Resource Server"
+                    security = component "Security" "Validates the JWT, checks that the user and the company are active, extracts companyId (tenant), and handles CORS and RFC 9457 errors." "Spring Security, OAuth2 Resource Server"
                 }
                 group "Contexts" {
-                    accounts = component "Accounts" "Company (RUC, logo), administrator account, email and Google sign-in." "Module"
+                    accounts = component "Accounts" "Companies (RUC, logo, status), users, email and Google sign-in, platform administration." "Module"
                     partners = component "Partners" "Suppliers, buyers and factories. Deactivation and reactivation." "Module"
                     catalog = component "Catalog and prices" "Products, grades and purchase prices with history." "Module"
                     purchases = component "Purchases" "Purchases with lines per grade and weighings (box or crate). Factory fruit lots." "Module"

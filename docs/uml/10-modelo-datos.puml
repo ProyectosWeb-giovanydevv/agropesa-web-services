@@ -8,11 +8,15 @@ entity company {
   * id : uuid <<PK>>
   --
   address : varchar(200)
+  approved_at : timestamp
   * created_at : timestamp
   * name : varchar(150)
   phone : varchar(30)
   * profile_complete : boolean
   ruc : varchar(11) <<UK>>
+  status : varchar(20)
+  status_changed_at : timestamp
+  status_reason : varchar(300)
   * version : bigint
 }
 
@@ -26,13 +30,19 @@ entity company_logo {
 entity account {
   * id : uuid <<PK>>
   --
+  active : boolean
   * company_id : uuid <<FK>>
   * created_at : timestamp
   * email : varchar(160) <<UK>>
   google_subject : varchar(64) <<UK>>
   last_login_at : timestamp
+  must_change_password : boolean
   * name : varchar(120)
   password_hash : varchar(100)
+  platform_password_hash : varchar(100)
+  role : varchar(20)
+  terms_accepted_at : timestamp
+  terms_version : varchar(20)
   * version : bigint
 }
 
@@ -205,6 +215,7 @@ grade ||--o{ manual_shrinkage
 
 note as N
   The main business tables have company_id (multi-tenancy).
+  The platform administrator has the nil UUID in account.company_id.
   Kilograms and amounts numeric(14,2); price per kg numeric(12,4).
   Unique constraints are declared in the JPA entities (@Table).
 end note

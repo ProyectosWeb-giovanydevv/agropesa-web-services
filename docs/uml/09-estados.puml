@@ -1,5 +1,5 @@
 @startuml states
-title AgroPesa - States of a purchase, a factory fruit lot and a partner
+title AgroPesa - States of a purchase, a factory fruit lot, a partner and a company
 skinparam shadowing false
 
 state "Purchase" as C {
@@ -20,5 +20,18 @@ state "Partner" as S {
   [*] --> Active : register
   Active --> Inactive : deactivate
   Inactive --> Active : reactivate
+}
+
+state "Company" as E {
+  state "Pending" as EPending
+  state "Active" as EActive
+  state "Suspended" as ESuspended
+  state "Rejected" as ERejected
+  [*] --> EPending : sign-up
+  EPending --> EActive : approve
+  EPending --> ERejected : reject(reason)
+  ERejected --> EActive : approve
+  EActive --> ESuspended : suspend(reason)
+  ESuspended --> EActive : reactivate
 }
 @enduml

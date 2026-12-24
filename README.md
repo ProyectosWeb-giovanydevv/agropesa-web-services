@@ -41,7 +41,7 @@ A modular monolith with one module per bounded context. Each module follows Clea
 ```
 pe.agropesa
 ├── shared       Shared kernel: Kilograms, Money, PricePerKg, errors, security, clock (America/Lima)
-├── accounts     Company (RUC, logo), administrator account, email and Google sign-in
+├── accounts     Company (RUC, logo, status), users, email and Google sign-in, platform administration
 ├── partners     Suppliers (farmers), buyers and factories
 ├── catalog      Products (passion fruit…), grades and purchase prices with history
 ├── purchases    Purchase → lines per grade → weighings; each factory-grade line is a lot
@@ -96,10 +96,10 @@ Hibernate creates the tables from the JPA entities (`spring.jpa.hibernate.ddl-au
 2. Open `Run > Edit Configurations…`, select the `AgroPesaApplication` configuration and set **Environment variables** to:
 
    ```
-   SPRING_PROFILES_ACTIVE=dev;DB_URL=jdbc:postgresql://localhost:5432/agropesa;DB_USERNAME=postgres;DB_PASSWORD=your-password
+   SPRING_PROFILES_ACTIVE=dev;DB_URL=jdbc:postgresql://localhost:5432/agropesa;DB_USERNAME=postgres;DB_PASSWORD=your-password;PLATFORM_ADMIN_EMAIL=owner@example.com;PLATFORM_ADMIN_PASSWORD=choose-one-1
    ```
 
-   If your username and password are `postgres`/`postgres`, you can skip this step: those are the defaults in `application-dev.properties`.
+   If your username and password are `postgres`/`postgres`, you can skip the `DB_*` variables: those are the defaults in `application-dev.properties`. Set the `PLATFORM_ADMIN_*` variables anyway if you want to approve new companies on your PC.
 3. Run `AgroPesaApplication`. Hibernate creates the tables on the first start.
 
 From a terminal: `./mvnw spring-boot:run` (Windows: `mvnw.cmd spring-boot:run`).
@@ -111,7 +111,7 @@ From a terminal: `./mvnw spring-boot:run` (Windows: `mvnw.cmd spring-boot:run`).
 ### Production with Docker
 
 ```bash
-cp .env.example .env            # then change DB_PASSWORD and JWT_SECRET
+cp .env.example .env            # then change DB_PASSWORD, JWT_SECRET and PLATFORM_ADMIN_*
 docker compose up -d --build
 ```
 
@@ -126,6 +126,7 @@ Docker Compose starts the API with `SPRING_PROFILES_ACTIVE=prod` and passes it t
 | `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL username and password | `postgres` / `postgres` | required |
 | `JWT_SECRET` | Token signing key, at least 32 characters | a development-only key | required |
 | `CORS_ALLOWED_ORIGINS` | Frontend origins, separated by commas | `http://localhost:4200` | required |
+| `PLATFORM_ADMIN_EMAIL`, `PLATFORM_ADMIN_PASSWORD` | Account that approves and manages the companies, created on startup. Without them nobody can approve new companies | empty (disabled) | empty (disabled) |
 | `GOOGLE_CLIENT_ID` | Google client ID; set it to an empty value to disable Google sign-in | project client ID | project client ID (empty with Docker Compose unless set in `.env`) |
 | `CREATE_DATABASE` | Creates the database if it does not exist | always on | `true` |
 | `TOKEN_DURATION` | Token lifetime | `12h` | `12h` |
@@ -138,7 +139,7 @@ Docker Compose starts the API with `SPRING_PROFILES_ACTIVE=prod` and passes it t
 ./mvnw verify
 ```
 
-The suite covers value objects and aggregates, plus a complete flow through the API (sign-up → purchase → sale → factory sale with shrinkage → PDF and Excel reports). CI also runs the API flow against PostgreSQL.
+The suite covers value objects and aggregates, who can sign in, the platform administration, and a complete flow through the API (sign-up → purchase → sale → factory sale with shrinkage → PDF and Excel reports). CI also runs the API tests against PostgreSQL.
 
 ## API
 
@@ -156,6 +157,8 @@ Errors follow RFC 9457 (`application/problem+json`), with a stable `code` in Eng
 - Factory fruit that is not delivered can be carried over to the next delivery and is not counted as shrinkage.
 - Purchases and sales accept a past date and time, but never a future one.
 - Sales to buyers cannot exceed the available stock (configurable with `app.inventory.allow-negative-stock`).
+- A new company cannot work until the platform administrator approves it. Suspending a company or deactivating a user takes effect on the next request.
+- Creating an account requires accepting the terms and the privacy policy; the accepted version is stored (`app.legal.terms-version`).
 - All data is separated by company (multi-tenancy through the `companyId` claim of the token).
 - Dates and times use Peruvian time (`America/Lima`).
 
