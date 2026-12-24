@@ -2,7 +2,7 @@
 
 > Backend that keeps the accounts of a passion fruit buying business (and, later on, of any fruit): purchases from farmers recorded weighing by weighing, sales to buyers, factory sales with shrinkage control, price history, and PDF and Excel reports.
 
-![Version](https://img.shields.io/badge/version-1.0.1-4B1D52)
+![Version](https://img.shields.io/badge/version-1.1.0-4B1D52)
 ![Java](https://img.shields.io/badge/Java-25-orange)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-336791)

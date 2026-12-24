@@ -3,7 +3,7 @@
   "info": {
     "title": "AgroPesa API",
     "description": "Purchases with weighings, sales, factory sales with shrinkage, inventory by grade, prices and PDF/Excel reports.",
-    "version": "1.0.1"
+    "version": "1.1.0"
   },
   "servers": [
     {

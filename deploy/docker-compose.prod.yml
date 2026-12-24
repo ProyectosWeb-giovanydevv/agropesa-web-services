@@ -38,7 +38,7 @@ services:
   backend:
     build:
       context: ..
-    image: agropesa-api:1.0.1
+    image: agropesa-api:1.1.0
     restart: unless-stopped
     depends_on:
       db:
