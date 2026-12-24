@@ -35,6 +35,11 @@ class AccountAccessFilter extends OncePerRequestFilter {
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/auth/me"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.PATCH, "/api/v1/auth/me/password"));
 
+    /** The only endpoints for the platform administrator: the rest belong to a company. */
+    private static final RequestMatcher PLATFORM_ENDPOINTS = new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher(SecurityConfig.ADMIN_ENDPOINTS),
+            PathPatternRequestMatcher.withDefaults().matcher("/api/v1/auth/**"));
+
     private final AccountAccess access;
     private final SecurityErrorHandler errorHandler;
     private final RequestMatcher publicEndpoints;
@@ -57,10 +62,7 @@ class AccountAccessFilter extends OncePerRequestFilter {
             Optional<Grant> grant;
             try {
                 grant = access.verify(UUID.fromString(token.getToken().getSubject()));
-                if (grant.isPresent() && grant.get().mustChangePassword() && !PASSWORD_CHANGE.matches(request)) {
-                    throw new ForbiddenException("PASSWORD_CHANGE_REQUIRED",
-                            "Debes cambiar tu contraseña temporal para continuar");
-                }
+                grant.ifPresent(found -> checkEndpoint(found, request));
             } catch (ForbiddenException e) {
                 errorHandler.forbidden(request, response, e);
                 return;
@@ -76,5 +78,16 @@ class AccountAccessFilter extends OncePerRequestFilter {
             SecurityContextHolder.setContext(context);
         }
         chain.doFilter(request, response);
+    }
+
+    private static void checkEndpoint(Grant grant, HttpServletRequest request) {
+        if (grant.mustChangePassword() && !PASSWORD_CHANGE.matches(request)) {
+            throw new ForbiddenException("PASSWORD_CHANGE_REQUIRED",
+                    "Debes cambiar tu contraseña temporal para continuar");
+        }
+        if (Grant.PLATFORM_ADMIN.equals(grant.role()) && !PLATFORM_ENDPOINTS.matches(request)) {
+            throw new ForbiddenException("PLATFORM_ADMIN_ONLY_ADMIN",
+                    "El superadministrador solo puede usar el panel de administración");
+        }
     }
 }

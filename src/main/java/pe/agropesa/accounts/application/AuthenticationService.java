@@ -167,7 +167,7 @@ public class AuthenticationService {
     @Transactional(readOnly = true)
     public SessionDto currentSession(UUID accountId) {
         Account account = load(accountId);
-        return session(account, companyOf(account));
+        return session(account, account.isPlatformAdmin() ? null : companyOf(account));
     }
 
     /**
@@ -192,7 +192,7 @@ public class AuthenticationService {
     }
 
     private SessionDto signIn(Account account, LocalDateTime now) {
-        Company company = companyOf(account);
+        Company company = account.isPlatformAdmin() ? null : companyOf(account);
         AccessState.of(account, company).ensureAllowed();
         account.recordLogin(now);
         accounts.save(account);
@@ -209,10 +209,10 @@ public class AuthenticationService {
     }
 
     private SessionDto session(Account account, Company company) {
-        TokenIssuer.IssuedToken token = tokenIssuer.issue(account.id(), company.id(), account.email().value(),
+        TokenIssuer.IssuedToken token = tokenIssuer.issue(account.id(), account.companyId(), account.email().value(),
                 account.role());
         return new SessionDto(token.token(), "Bearer", token.expiresAt(), UserDto.from(account),
-                CompanyDto.from(company, logos.findByCompany(company.id()).isPresent()));
+                company == null ? null : CompanyDto.from(company, logos.findByCompany(company.id()).isPresent()));
     }
 
     private static void requireTerms(boolean accepted) {

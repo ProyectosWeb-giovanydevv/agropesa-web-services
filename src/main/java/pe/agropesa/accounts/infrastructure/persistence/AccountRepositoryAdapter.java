@@ -1,5 +1,6 @@
 package pe.agropesa.accounts.infrastructure.persistence;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
@@ -12,6 +13,12 @@ import pe.agropesa.accounts.domain.Email;
 /** Persistence adapter (Repository + Data Mapper): translates between JPA and the domain. */
 @Repository
 class AccountRepositoryAdapter implements AccountRepository {
+
+    /**
+     * Stored as the company of the platform administrator. The column is NOT NULL in the databases that already exist
+     * and Hibernate does not relax constraints, so the domain {@code null} is translated here.
+     */
+    static final UUID NO_COMPANY = new UUID(0, 0);
 
     private final SpringDataAccounts accounts;
 
@@ -41,10 +48,15 @@ class AccountRepositoryAdapter implements AccountRepository {
     }
 
     @Override
+    public List<Account> findPlatformAdmins() {
+        return accounts.findByRole(AccountRole.PLATFORM_ADMIN).stream().map(AccountRepositoryAdapter::toDomain).toList();
+    }
+
+    @Override
     public Account save(Account account) {
         AccountJpa row = accounts.findById(account.id()).orElseGet(AccountJpa::new);
         row.id = account.id();
-        row.companyId = account.companyId();
+        row.companyId = account.isPlatformAdmin() ? NO_COMPANY : account.companyId();
         row.name = account.name();
         row.email = account.email().value();
         row.passwordHash = account.passwordHash();
@@ -56,15 +68,16 @@ class AccountRepositoryAdapter implements AccountRepository {
         row.mustChangePassword = account.mustChangePassword();
         row.termsAcceptedAt = account.termsAcceptedAt();
         row.termsVersion = account.termsVersion();
+        row.platformPasswordHash = account.platformPasswordHash();
         accounts.save(row);
         return account;
     }
 
     private static Account toDomain(AccountJpa row) {
-        return Account.restore(row.id, row.companyId, row.name, new Email(row.email), row.passwordHash,
+        return Account.restore(row.id, NO_COMPANY.equals(row.companyId) ? null : row.companyId, row.name, new Email(row.email), row.passwordHash,
                 row.googleSubject, row.createdAt, row.lastLoginAt,
                 roleOf(row.role), isActive(row.active), Boolean.TRUE.equals(row.mustChangePassword),
-                row.termsAcceptedAt, row.termsVersion);
+                row.termsAcceptedAt, row.termsVersion, row.platformPasswordHash);
     }
 
     private static AccountRole roleOf(AccountRole stored) {

@@ -65,7 +65,7 @@ public final class AccountDtos {
      * @param tokenType always {@code Bearer}
      * @param expiresAt expiration of the token, or {@code null} without token
      * @param user      signed-in user
-     * @param company   company of the user
+     * @param company   company of the user, or {@code null} for the platform administrator
      */
     public record SessionDto(String token, String tokenType, Instant expiresAt, UserDto user, CompanyDto company) {
     }

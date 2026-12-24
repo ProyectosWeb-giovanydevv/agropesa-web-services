@@ -22,5 +22,8 @@ public interface AccountAccess {
      * @param mustChangePassword whether the password is temporary and only changing it is allowed
      */
     record Grant(String role, boolean mustChangePassword) {
+
+        /** Role that manages the platform and belongs to no company. */
+        public static final String PLATFORM_ADMIN = "PLATFORM_ADMIN";
     }
 }

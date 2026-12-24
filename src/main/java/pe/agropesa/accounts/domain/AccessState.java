@@ -9,7 +9,7 @@ import pe.agropesa.shared.domain.ForbiddenException;
  * @param role          role of the account
  * @param active        whether the account is enabled
  * @param mustChangePassword whether the password is temporary
- * @param companyStatus status of its company
+ * @param companyStatus status of its company; ignored for the platform administrator, who has none
  * @param statusReason  reason of that status, or {@code null}
  */
 public record AccessState(AccountRole role, boolean active, boolean mustChangePassword, CompanyStatus companyStatus,
@@ -17,12 +17,12 @@ public record AccessState(AccountRole role, boolean active, boolean mustChangePa
 
     /**
      * @param account account that signs in
-     * @param company its company
+     * @param company its company, or {@code null} for the platform administrator
      * @return the state of both
      */
     public static AccessState of(Account account, Company company) {
-        return new AccessState(account.role(), account.active(), account.mustChangePassword(), company.status(),
-                company.statusReason());
+        return new AccessState(account.role(), account.active(), account.mustChangePassword(),
+                company == null ? null : company.status(), company == null ? null : company.statusReason());
     }
 
     /**
@@ -35,6 +35,9 @@ public record AccessState(AccountRole role, boolean active, boolean mustChangePa
         if (!active) {
             throw new ForbiddenException("USER_INACTIVE",
                     "Tu usuario está desactivado. Comunícate con el administrador");
+        }
+        if (role == AccountRole.PLATFORM_ADMIN) {
+            return;
         }
         switch (companyStatus) {
             case ACTIVE -> {

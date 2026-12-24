@@ -9,7 +9,7 @@ public interface TokenIssuer {
 
     /**
      * @param accountId account that signs in
-     * @param companyId company (tenant) of the account
+     * @param companyId company (tenant) of the account, or {@code null} for the platform administrator
      * @param email     email of the account
      * @param role      role of the account
      * @return the signed token and its expiration

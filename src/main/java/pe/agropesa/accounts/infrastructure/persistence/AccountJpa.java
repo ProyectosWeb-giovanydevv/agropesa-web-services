@@ -23,6 +23,7 @@ import pe.agropesa.accounts.domain.AccountRole;
 public class AccountJpa {
     @Id
     UUID id;
+    /** The platform administrator has no company: it stores {@link AccountRepositoryAdapter#NO_COMPANY}. */
     @Column(name = "company_id", nullable = false)
     UUID companyId;
     @Column(nullable = false, length = 120)
@@ -52,6 +53,9 @@ public class AccountJpa {
     LocalDateTime termsAcceptedAt;
     @Column(name = "terms_version", length = 20)
     String termsVersion;
+    /** Hash of the last PLATFORM_ADMIN_PASSWORD applied. Only the platform administrator has it. */
+    @Column(name = "platform_password_hash", length = 100)
+    String platformPasswordHash;
     @Version
     Long version;
 

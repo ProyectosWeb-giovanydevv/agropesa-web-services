@@ -31,16 +31,17 @@ class JwtTokenIssuer implements TokenIssuer {
     public IssuedToken issue(UUID accountId, UUID companyId, String email, AccountRole role) {
         Instant now = clock.instant();
         Instant expiresAt = now.plus(properties.tokenDuration());
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(SecurityProperties.ISSUER)
                 .subject(accountId.toString())
                 .issuedAt(now)
                 .expiresAt(expiresAt)
-                .claim("companyId", companyId.toString())
                 .claim("email", email)
-                .claim("role", role.name())
-                .build();
-        String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+                .claim("role", role.name());
+        if (companyId != null) {
+            claims.claim("companyId", companyId.toString());
+        }
+        String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims.build()))
                 .getTokenValue();
         return new IssuedToken(token, expiresAt);
     }

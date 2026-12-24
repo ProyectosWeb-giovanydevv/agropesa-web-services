@@ -23,12 +23,13 @@ public class Account {
     private boolean mustChangePassword;
     private LocalDateTime termsAcceptedAt;
     private String termsVersion;
+    private String platformPasswordHash;
 
     private Account(UUID id, UUID companyId, String name, Email email, String passwordHash, String googleSubject,
                     LocalDateTime createdAt, LocalDateTime lastLoginAt, AccountRole role, boolean active,
-                    boolean mustChangePassword, LocalDateTime termsAcceptedAt, String termsVersion) {
+                    boolean mustChangePassword, LocalDateTime termsAcceptedAt, String termsVersion,
+                    String platformPasswordHash) {
         this.id = Guard.notNull(id, "id");
-        this.companyId = Guard.notNull(companyId, "companyId");
         this.name = Guard.text(name, "nombre", 120);
         this.email = Guard.notNull(email, "email");
         this.passwordHash = passwordHash;
@@ -36,10 +37,12 @@ public class Account {
         this.createdAt = createdAt;
         this.lastLoginAt = lastLoginAt;
         this.role = Guard.notNull(role, "rol");
+        this.companyId = role == AccountRole.PLATFORM_ADMIN ? null : Guard.notNull(companyId, "companyId");
         this.active = active;
         this.mustChangePassword = mustChangePassword;
         this.termsAcceptedAt = termsAcceptedAt;
         this.termsVersion = termsVersion;
+        this.platformPasswordHash = platformPasswordHash;
         Guard.check(passwordHash != null || googleSubject != null, "ACCOUNT_WITHOUT_CREDENTIAL",
                 "La cuenta necesita contraseña o Google");
     }
@@ -56,7 +59,7 @@ public class Account {
      */
     public static Account withPassword(UUID companyId, String name, Email email, String passwordHash, LocalDateTime now) {
         return new Account(UUID.randomUUID(), companyId, name, email, Guard.notNull(passwordHash, "contraseña"),
-                null, now, null, AccountRole.ADMIN, true, false, null, null);
+                null, now, null, AccountRole.ADMIN, true, false, null, null, null);
     }
 
     /**
@@ -72,7 +75,7 @@ public class Account {
     public static Account withTemporaryPassword(UUID companyId, String name, Email email, String passwordHash,
                                                 LocalDateTime now) {
         return new Account(UUID.randomUUID(), companyId, name, email, Guard.notNull(passwordHash, "contraseña"),
-                null, now, null, AccountRole.ADMIN, true, true, null, null);
+                null, now, null, AccountRole.ADMIN, true, true, null, null, null);
     }
 
     /**
@@ -87,7 +90,21 @@ public class Account {
      */
     public static Account withGoogle(UUID companyId, String name, Email email, String googleSubject, LocalDateTime now) {
         return new Account(UUID.randomUUID(), companyId, name, email, null, Guard.notNull(googleSubject, "googleSubject"),
-                now, null, AccountRole.ADMIN, true, false, null, null);
+                now, null, AccountRole.ADMIN, true, false, null, null, null);
+    }
+
+    /**
+     * Factory for the owner of the platform, who belongs to no company.
+     *
+     * @param name         display name
+     * @param email        login email
+     * @param passwordHash hash of the configured password
+     * @param now          current time
+     * @return a new platform administrator
+     */
+    public static Account platformAdmin(String name, Email email, String passwordHash, LocalDateTime now) {
+        return new Account(UUID.randomUUID(), null, name, email, Guard.notNull(passwordHash, "contraseña"),
+                null, now, null, AccountRole.PLATFORM_ADMIN, true, false, null, null, passwordHash);
     }
 
     /**
@@ -98,9 +115,10 @@ public class Account {
     public static Account restore(UUID id, UUID companyId, String name, Email email, String passwordHash,
                                   String googleSubject, LocalDateTime createdAt, LocalDateTime lastLoginAt,
                                   AccountRole role, boolean active, boolean mustChangePassword,
-                                  LocalDateTime termsAcceptedAt, String termsVersion) {
+                                  LocalDateTime termsAcceptedAt, String termsVersion,
+                                  String platformPasswordHash) {
         return new Account(id, companyId, name, email, passwordHash, googleSubject, createdAt, lastLoginAt, role,
-                active, mustChangePassword, termsAcceptedAt, termsVersion);
+                active, mustChangePassword, termsAcceptedAt, termsVersion, platformPasswordHash);
     }
 
     /**
@@ -144,6 +162,17 @@ public class Account {
         this.mustChangePassword = true;
     }
 
+    /**
+     * Applies the password set in the server configuration. Its hash is also kept apart, so a later start can tell
+     * whether the configuration changed even if the administrator has chosen another password meanwhile.
+     *
+     * @param hash hash of the configured password
+     */
+    public void applyPlatformPassword(String hash) {
+        changePassword(hash);
+        this.platformPasswordHash = hash;
+    }
+
     /** Blocks the account without deleting it. */
     public void deactivate() {
         this.active = false;
@@ -164,7 +193,7 @@ public class Account {
         return id;
     }
 
-    /** @return company (tenant) id */
+    /** @return company (tenant) id, or {@code null} for the platform administrator */
     public UUID companyId() {
         return companyId;
     }
@@ -222,5 +251,15 @@ public class Account {
     /** @return accepted version of the terms, or {@code null} */
     public String termsVersion() {
         return termsVersion;
+    }
+
+    /** @return {@code true} for the owner of the platform */
+    public boolean isPlatformAdmin() {
+        return role == AccountRole.PLATFORM_ADMIN;
+    }
+
+    /** @return hash of the last configured password that was applied, or {@code null} */
+    public String platformPasswordHash() {
+        return platformPasswordHash;
     }
 }

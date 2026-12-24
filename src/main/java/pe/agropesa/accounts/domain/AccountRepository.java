@@ -1,5 +1,6 @@
 package pe.agropesa.accounts.domain;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,6 +18,9 @@ public interface AccountRepository {
 
     /** @return the data that decides whether the account may work, if the account exists */
     Optional<AccessState> findAccessState(UUID id);
+
+    /** @return every platform administrator */
+    List<Account> findPlatformAdmins();
 
     /**
      * Inserts or updates the account.

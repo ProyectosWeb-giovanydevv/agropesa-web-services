@@ -1,5 +1,6 @@
 package pe.agropesa.accounts.infrastructure.persistence;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,6 +15,8 @@ interface SpringDataAccounts extends JpaRepository<AccountJpa, UUID> {
     Optional<AccountJpa> findByEmail(String email);
 
     Optional<AccountJpa> findByGoogleSubject(String googleSubject);
+
+    List<AccountJpa> findByRole(AccountRole role);
 
     @Query("""
             select a.role as role, a.active as active, a.mustChangePassword as mustChangePassword,

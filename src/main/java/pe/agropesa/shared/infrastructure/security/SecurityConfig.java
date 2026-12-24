@@ -28,6 +28,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import pe.agropesa.shared.application.AccountAccess;
+import pe.agropesa.shared.application.AccountAccess.Grant;
 
 /**
  * Stateless API secured with Bearer JWT. Only sign-up, sign-in, health and API docs are public.
@@ -38,6 +39,8 @@ public class SecurityConfig {
     /** Public authentication endpoints. */
     private static final String[] PUBLIC_AUTH = {
             "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/google"};
+    /** Endpoints reserved for the platform administrator. */
+    static final String ADMIN_ENDPOINTS = "/api/v1/admin/**";
     /** Public infrastructure endpoints. */
     private static final String[] PUBLIC_INFRA = {
             "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/actuator/health/**", "/actuator/info", "/error"};
@@ -52,6 +55,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(publicEndpoints).permitAll()
+                        .requestMatchers(ADMIN_ENDPOINTS).hasRole(Grant.PLATFORM_ADMIN)
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> {
                 }).authenticationEntryPoint(errorHandler))
