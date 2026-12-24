@@ -16,8 +16,8 @@ participant TokenIssuer as tok
 adm -> spa : "Continue with Google"
 spa -> gis : requests ID token
 gis --> spa : credential (ID token JWT)
-spa -> ctrl : POST /api/v1/auth/google {idToken}
-ctrl -> svc : loginWithGoogle(idToken)
+spa -> ctrl : POST /api/v1/auth/google {idToken, acceptTerms?}
+ctrl -> svc : loginWithGoogle(idToken, acceptTerms)
 alt empty GOOGLE_CLIENT_ID (isConfigured() = false)
   svc --> spa : 503 GOOGLE_NOT_CONFIGURED
 end
@@ -34,9 +34,16 @@ else an account with that email exists
   svc -> repo : findByEmail(email)
   svc -> svc : account.linkGoogle(subject)
 else new account
+  alt acceptTerms is not true
+    svc --> spa : 422 TERMS_NOT_ACCEPTED
+  end
   svc -> svc : Company.provisional + Account.withGoogle\n(publishes CompanyRegistered)
+  svc --> spa : 200 without token (company PENDING)
 end
-svc -> tok : issue(accountId, companyId, email)
+alt user inactive or company not active
+  svc --> spa : 403 USER_INACTIVE, COMPANY_PENDING,\nCOMPANY_SUSPENDED or COMPANY_REJECTED
+end
+svc -> tok : issue(accountId, companyId, email, role)
 tok --> svc : IssuedToken (JWT HS256, 12 h, claim companyId)
 svc --> ctrl : SessionDto
 ctrl --> spa : 200 {token, user, company}

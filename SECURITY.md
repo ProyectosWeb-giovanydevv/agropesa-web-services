@@ -4,7 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 1.0.x | Yes |
+| 1.1.x | Yes |
+| 1.0.x | No |
 
 ## Reporting a vulnerability
 
@@ -18,6 +19,7 @@ You will receive a response within 7 days.
 ## Deployment best practices
 
 - Change `JWT_SECRET` (at least 32 random characters) and `DB_PASSWORD`, and never commit the `.env` file.
+- Use a strong and unique `PLATFORM_ADMIN_PASSWORD`: that account manages every company.
 - Serve the API over HTTPS only, and restrict `CORS_ALLOWED_ORIGINS` to the frontend domain.
 - Keep `SWAGGER_ENABLED=false` in production.
 - Do not expose the PostgreSQL port to the internet.

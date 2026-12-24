@@ -4,6 +4,31 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-24
+
+The owner of the platform now approves and manages the client companies.
+
+### Added
+
+- Platform administrator (`PLATFORM_ADMIN`), created on startup from `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD`. It belongs to no company and can only use the administration endpoints.
+- Company status (`PENDING`, `ACTIVE`, `SUSPENDED`, `REJECTED`) with its reason and dates.
+- Administration API under `/api/v1/admin`: summary; search, approve, reject, suspend and reactivate companies; list, create, activate and deactivate their users, and reset their passwords with a temporary one that is shown only once.
+- `PATCH /auth/me/password` to change the own password. A temporary password must be changed before using the rest of the API (`PASSWORD_CHANGE_REQUIRED`).
+- Acceptance of the terms and the privacy policy when creating an account (`acceptTerms`), stored with its version and time. The version is set in `app.legal.terms-version`.
+- `role`, `mustChangePassword` and `termsVersion` in the user, and `status` in the company, in every session response.
+
+### Changed
+
+- **New companies wait for approval.** `POST /auth/register`, and `POST /auth/google` the first time, create the company as `PENDING` and return `token: null`.
+- `POST /auth/register` requires `acceptTerms: true` (422 `TERMS_NOT_ACCEPTED`), and so does `POST /auth/google` when it creates an account.
+- Signing in answers 403 with `COMPANY_PENDING`, `COMPANY_SUSPENDED`, `COMPANY_REJECTED` or `USER_INACTIVE` when the user may not work.
+- Every request checks the user and the company in the database, so a suspension or a deactivation also stops the tokens already issued.
+- Companies and users created before this version stay active and need no action. The new columns are added on startup.
+
+### Documentation
+
+- Administration section in the API contract, new variables in the deployment guide and ADR 0014.
+
 ## [1.0.1] - 2026-12-24
 
 ### Added
@@ -100,5 +125,6 @@ First release of the AgroPesa API, the backend for a passion fruit buying busine
 - CORS restricted to the configured origins, and Swagger UI disabled by default in production.
 - Error responses that never expose stack traces.
 
+[1.1.0]: https://github.com/ProyectosWeb-giovanydevv/agropesa-web-services/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/ProyectosWeb-giovanydevv/agropesa-web-services/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/ProyectosWeb-giovanydevv/agropesa-web-services/releases/tag/v1.0.0

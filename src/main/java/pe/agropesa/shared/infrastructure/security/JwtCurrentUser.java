@@ -7,6 +7,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Component;
 import pe.agropesa.shared.application.CurrentUser;
 import pe.agropesa.shared.domain.DomainException;
+import pe.agropesa.shared.domain.ForbiddenException;
 
 /** Reads the account and the company (tenant) from the JWT of the current request. */
 @Component
@@ -22,7 +23,12 @@ class JwtCurrentUser implements CurrentUser {
 
     @Override
     public UUID companyId() {
-        return UUID.fromString(token().getToken().getClaimAsString(COMPANY_CLAIM));
+        String company = token().getToken().getClaimAsString(COMPANY_CLAIM);
+        if (company == null) {
+            throw new ForbiddenException("PLATFORM_ADMIN_ONLY_ADMIN",
+                    "El superadministrador solo puede usar el panel de administración");
+        }
+        return UUID.fromString(company);
     }
 
     private static JwtAuthenticationToken token() {
