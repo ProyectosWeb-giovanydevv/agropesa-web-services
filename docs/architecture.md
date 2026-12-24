@@ -6,7 +6,7 @@ AgroPesa is a **modular monolith**: a single deployment (one Docker image, one P
 
 | Module | Responsibility | Aggregates and value objects | What it offers to other modules |
 |---|---|---|---|
-| `accounts` | Company, administrator and authentication | `Company`, `Account`; `Ruc`, `Email`, `Logo` | `CompanyRegistered` event, letterhead for reports |
+| `accounts` | Companies and their approval, users, authentication and platform administration | `Company` (`CompanyStatus`), `Account` (`AccountRole`); `Ruc`, `Email`, `Logo` | `CompanyRegistered` event, letterhead for reports |
 | `partners` | Suppliers, buyers and factories | `Partner` (`PartnerType`) | `PartnerService.info/infos` (Open Host Service) |
 | `catalog` | Products, grades and purchase prices | `Product`, `Grade`, `PurchasePrice` | `CatalogQueries` (Open Host Service) |
 | `purchases` | Purchases weighing by weighing and factory fruit lots | `Purchase` → `PurchaseLine` → `Weighing`; `GradeRef` | Purchased kilograms and factory lots (through ACLs) |
@@ -70,6 +70,8 @@ Dependency rule: `infrastructure → application → domain`. The domain does no
 - Passwords hashed with BCrypt (cost 12).
 - 12-hour HS256 JWT issued by the API itself, with the `companyId` claim.
 - Google sign-in: the frontend obtains the ID token and the API verifies it against Google's JWKS (signature, issuer, audience and expiration).
+- On every request, `AccountAccessFilter` asks the `AccountAccess` port (one query) whether the user and the company are still active, and takes the role from the database. A suspension therefore stops the tokens already issued ([ADR 0014](adr/0014-superadministrador-y-aprobacion.md)).
+- The platform administrator belongs to no company: it can only use `/api/v1/admin/**` and `/api/v1/auth/**`, and nobody else can use the former.
 - All data is filtered by the `companyId` of the token, never by a client parameter.
 - CORS restricted to the configured origins; Swagger disabled by default in production.
 

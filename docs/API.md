@@ -1,4 +1,4 @@
-# API contract · AgroPesa v1.0.1
+# API contract · AgroPesa v1.1.0
 
 Reference for the frontend (Angular). The complete, always up-to-date specification is available in **Swagger UI**
 (`http://localhost:8080/swagger-ui.html`) and in [`openapi.json`](openapi.json), which can be used to generate TypeScript
@@ -43,10 +43,11 @@ clients with `openapi-generator` or `orval`.
 |---|---|---|
 | 400 | Malformed JSON or field validation | `INVALID_DATA`, `MALFORMED_REQUEST` |
 | 401 | No session or wrong credentials | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` |
+| 403 | The user is known but may not do this | `COMPANY_PENDING`, `COMPANY_SUSPENDED`, `COMPANY_REJECTED`, `USER_INACTIVE`, `PASSWORD_CHANGE_REQUIRED`, `ACCESS_DENIED`, `PLATFORM_ADMIN_ONLY_ADMIN` |
 | 404 | Does not exist or belongs to another company | `PURCHASE_NOT_FOUND`, `SUPPLIER_NOT_FOUND`, `ROUTE_NOT_FOUND` |
 | 409 | Duplicate, or edited by someone else | `EMAIL_ALREADY_REGISTERED`, `RUC_ALREADY_REGISTERED`, `DUPLICATE_DOCUMENT`, `CONCURRENT_UPDATE` |
 | 413 | Uploaded file too large | `FILE_TOO_LARGE` |
-| 422 | Business rule | `INSUFFICIENT_STOCK`, `LOT_ALREADY_SOLD`, `PRICE_REQUIRED`, `FUTURE_DATE`, `INACTIVE_SUPPLIER`, `INVALID_RUC` |
+| 422 | Business rule | `INSUFFICIENT_STOCK`, `LOT_ALREADY_SOLD`, `PRICE_REQUIRED`, `FUTURE_DATE`, `INACTIVE_SUPPLIER`, `INVALID_RUC`, `TERMS_NOT_ACCEPTED`, `INVALID_STATUS_TRANSITION` |
 | 503 | Integration not configured | `GOOGLE_NOT_CONFIGURED` |
 
 ### Enumerations
@@ -54,6 +55,8 @@ clients with `openapi-generator` or `orval`.
 | Enum | Values |
 |---|---|
 | `ContainerType` | `BOX`, `CRATE` |
+| `CompanyStatus` | `PENDING`, `ACTIVE`, `SUSPENDED`, `REJECTED` |
+| `AccountRole` (`user.role`) | `ADMIN`, `PLATFORM_ADMIN` |
 | `RecordStatus` | `REGISTERED`, `CANCELLED` |
 | `PartnerType` | `SUPPLIER`, `BUYER`, `FACTORY` |
 | `DestinationType` (sale) | `BUYER`, `FACTORY` |
@@ -71,10 +74,11 @@ clients with `openapi-generator` or `orval`.
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/auth/register` | Creates the account and its company. **201** → `Session` |
+| POST | `/auth/register` | Creates the account and its company, which waits for approval. **201** → `Session` **without token** |
 | POST | `/auth/login` | `{ email, password }` → `Session` |
-| POST | `/auth/google` | `{ idToken }` (credential from Google Identity Services) → `Session` |
+| POST | `/auth/google` | `{ idToken, acceptTerms? }` (credential from Google Identity Services) → `Session` (without token the first time) |
 | GET | `/auth/me` | Current session with a renewed token |
+| PATCH | `/auth/me/password` | `{ currentPassword, newPassword }`. **204** |
 | GET / PUT | `/company` | Get / update `{ companyName, ruc?, phone?, address? }` |
 | PUT | `/company/logo` | `multipart/form-data`, field **`file`** (PNG or JPG, max. 1 MB). **204** |
 | GET | `/company/logo` | Binary image (404 if there is none). Load it with `fetch` + `URL.createObjectURL`, because it requires the token |
@@ -83,18 +87,52 @@ clients with `openapi-generator` or `orval`.
 ```jsonc
 // POST /auth/register
 { "name": "Juan Pérez", "email": "juan@correo.pe", "password": "maracuya2026",
-  "companyName": "Acopio Pérez", "ruc": "10467793549", "phone": "987654321", "address": "Chulucanas" }
+  "companyName": "Acopio Pérez", "ruc": "10467793549", "phone": "987654321", "address": "Chulucanas",
+  "acceptTerms": true }
 
-// Session
+// Session (company is null for the platform administrator)
 {
   "token": "eyJ...", "tokenType": "Bearer", "expiresAt": "2026-12-05T03:01:52Z",
-  "user": { "id": "…", "name": "Juan Pérez", "email": "juan@correo.pe", "hasPassword": true, "googleLinked": false },
+  "user": { "id": "…", "name": "Juan Pérez", "email": "juan@correo.pe", "hasPassword": true, "googleLinked": false,
+            "role": "ADMIN", "mustChangePassword": false, "termsVersion": "2026-12-24" },
   "company": { "id": "…", "companyName": "Acopio Pérez", "ruc": "10467793549", "phone": "987654321",
-               "address": "Chulucanas", "profileComplete": true, "hasLogo": false }
+               "address": "Chulucanas", "profileComplete": true, "hasLogo": false, "status": "ACTIVE" }
 }
 ```
 
 * Password: 8 to 100 characters, with at least one letter and one digit (`WEAK_PASSWORD`).
+* `role`: `ADMIN` (user of a company) or `PLATFORM_ADMIN` (see [section 10](#10-administration-of-the-platform)).
+* `termsVersion`: version of the terms the user accepted, or `null` in accounts created before version 1.1.0 or by the
+  platform administrator.
+
+**Terms.** Creating an account requires `acceptTerms: true`; otherwise 422 `TERMS_NOT_ACCEPTED`. In `/auth/google` it is
+only needed when the account does not exist yet: on that error, show the terms and send the request again with
+`acceptTerms: true`. Existing accounts are never asked.
+
+**Approval.** A new company is `PENDING` until the platform administrator approves it. The answer that creates the account
+(`/auth/register`, or `/auth/google` the first time) has the same shape, but **without a session**: `token` and `expiresAt`
+are `null` and `company.status` is `PENDING`. Show the "under review" screen when `token` is `null`. From then on, signing
+in answers 403:
+
+| `code` | When |
+|---|---|
+| `COMPANY_PENDING` | The company waits for approval |
+| `COMPANY_REJECTED` | The sign-up was rejected; `detail` includes the reason |
+| `COMPANY_SUSPENDED` | The company was suspended |
+| `USER_INACTIVE` | The user was deactivated |
+
+The same codes can arrive on **any** request, because a suspension or a deactivation also stops the tokens already issued.
+
+**Change the password.** `PATCH /auth/me/password` answers **204** and the current token keeps working.
+
+* `currentPassword` is wrong → 422 `CURRENT_PASSWORD_INCORRECT`; same password as before → 422 `PASSWORD_UNCHANGED`; an
+  account that only uses Google → 422 `PASSWORD_NOT_SET`.
+* With `mustChangePassword: true` (temporary password), only `GET /auth/me` and `PATCH /auth/me/password` work. Any other
+  endpoint answers 403 `PASSWORD_CHANGE_REQUIRED`.
+* There is no sign-out endpoint: the client deletes the token.
+
+**Company data**
+
 * The RUC is optional: 11 digits, prefix 10, 15, 16, 17 or 20, and a valid SUNAT check digit. It must be unique among companies.
 * First Google sign-in: the company is created with `profileComplete: false`, and the frontend takes the user to complete
   the profile (`PUT /company`).
@@ -366,3 +404,50 @@ Indicator `tone`: `PRIMARY`, `POSITIVE`, `NEGATIVE`, `NEUTRAL`, `ACCENT`.
 With `pdf` or `xlsx`, the response is the file itself with `Content-Disposition: attachment; filename="agropesa-…"` (exposed
 through CORS). Download it with `HttpClient` and `responseType: 'blob'`, because it requires the token. Any other format →
 422 `INVALID_FORMAT`.
+
+## 10. Administration of the platform
+
+Only for the platform administrator (`user.role` = `PLATFORM_ADMIN`), whose account comes from the server settings
+`PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD`. It signs in with the same `/auth/login`, but its session has
+`company: null`. Any other user gets 403 `ACCESS_DENIED` here, and this administrator gets 403
+`PLATFORM_ADMIN_ONLY_ADMIN` on the endpoints of the companies.
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/admin/summary` | Counters |
+| GET | `/admin/companies?status&q&page&size` | `Page<AdminCompany>`, newest first (`size` from 1 to 200). `q` searches by name, RUC, phone, or the name or email of a user |
+| GET | `/admin/companies/{id}` | `AdminCompany` |
+| POST | `/admin/companies/{id}/approve` | From `PENDING` or `REJECTED` to `ACTIVE`. No body |
+| POST | `/admin/companies/{id}/reject` | From `PENDING` to `REJECTED`: `{ reason }`. **The user sees the reason** when signing in |
+| POST | `/admin/companies/{id}/suspend` | From `ACTIVE` to `SUSPENDED`: `{ reason }`. The reason is internal |
+| POST | `/admin/companies/{id}/reactivate` | From `SUSPENDED` to `ACTIVE`. No body |
+| GET | `/admin/companies/{id}/users` | `AdminUser[]`, oldest first |
+| POST | `/admin/companies/{id}/users` | `{ name, email }`. **201** → `TemporaryPassword` |
+| POST | `/admin/users/{id}/deactivate` | → `AdminUser` |
+| POST | `/admin/users/{id}/activate` | → `AdminUser` |
+| POST | `/admin/users/{id}/reset-password` | → `TemporaryPassword` |
+
+The four status changes return the updated `AdminCompany`. `reason` is required, up to 300 characters.
+
+```jsonc
+// GET /admin/summary (users does not count the platform administrator)
+{ "pendingCompanies": 2, "activeCompanies": 14, "suspendedCompanies": 1, "users": 19 }
+
+// AdminCompany. The contact is the first user; lastLoginAt is the last sign-in of any of its users
+{ "id": "…", "name": "Acopio Pérez", "ruc": "10467793549", "phone": "987654321", "address": "Chulucanas",
+  "profileComplete": true, "contactName": "Juan Pérez", "contactEmail": "juan@correo.pe", "usersCount": 1,
+  "lastLoginAt": "2026-12-24T08:15:00", "createdAt": "2026-12-23T18:02:11",
+  "status": "ACTIVE", "statusReason": null, "statusChangedAt": "2026-12-23T19:00:00", "approvedAt": "2026-12-23T19:00:00" }
+
+// AdminUser
+{ "id": "…", "companyId": "…", "name": "Juan Pérez", "email": "juan@correo.pe", "active": true,
+  "mustChangePassword": false, "googleLinked": false, "createdAt": "…", "lastLoginAt": null }
+
+// TemporaryPassword: shown only this time, it cannot be read again
+{ "user": { "…": "AdminUser" }, "temporaryPassword": "Kfw7-pXm4-Rtb9" }
+```
+
+* A change that the current status does not allow → 422 `INVALID_STATUS_TRANSITION`.
+* `lastLoginAt`, `ruc`, `phone`, `statusChangedAt` and `approvedAt` can be `null` (the last two in companies created before version 1.1.0).
+* The administrator cannot deactivate its own account → 422 `CANNOT_DEACTIVATE_SELF`.
+* Unknown company or user → 404 `COMPANY_NOT_FOUND`, `USER_NOT_FOUND`.

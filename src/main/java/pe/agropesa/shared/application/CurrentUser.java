@@ -10,6 +10,6 @@ public interface CurrentUser {
     /** @return id of the authenticated account */
     UUID accountId();
 
-    /** @return id of the company (tenant) the account belongs to */
+    /** @return id of the company (tenant) the account belongs to; fails with 403 for the platform administrator */
     UUID companyId();
 }

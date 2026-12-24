@@ -10,9 +10,15 @@ package accounts.domain <<Rectangle>> {
     phone : String
     address : String
     profileComplete : boolean
+    status : CompanyStatus
+    statusReason : String
     + {static} register(...) : Company
     + {static} provisional(ownerName, now) : Company
     + updateProfile(...)
+    + approve(now)
+    + reject(reason, now)
+    + suspend(reason, now)
+    + reactivate(now)
   }
   class Ruc <<ValueObject>> {
     number : String
@@ -28,10 +34,28 @@ package accounts.domain <<Rectangle>> {
     name : String
     passwordHash : String
     googleSubject : String
+    role : AccountRole
+    active : boolean
+    mustChangePassword : boolean
+    termsVersion : String
     + {static} withPassword(...) : Account
     + {static} withGoogle(...) : Account
     + linkGoogle(subject)
     + recordLogin(now)
+    + acceptTerms(version, now)
+    + changePassword(hash)
+    + deactivate()
+    + activate()
+  }
+  enum CompanyStatus {
+    PENDING
+    ACTIVE
+    SUSPENDED
+    REJECTED
+  }
+  enum AccountRole {
+    ADMIN
+    PLATFORM_ADMIN
   }
   class Email <<ValueObject>>
   class CompanyRegistered <<DomainEvent>> {
@@ -100,6 +124,8 @@ package inventory.domain <<Rectangle>> {
 Company --> "0..1" Ruc
 Company ..> "0..1" Logo
 Account --> Email
+Account --> AccountRole
+Company --> CompanyStatus
 Account ..> Company : companyId
 Company ..> CompanyRegistered : publishes
 Partner --> PartnerType

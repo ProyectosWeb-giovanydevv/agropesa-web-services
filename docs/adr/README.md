@@ -17,5 +17,6 @@ Each ADR documents an important decision: its context, what was decided and its 
 | [0011](0011-java-25-spring-boot-4.md) | Java 25 and Spring Boot 4 | Accepted |
 | [0012](0012-dinero-y-kilos-como-objetos-de-valor.md) | Money and kilograms as value objects with BigDecimal | Accepted |
 | [0013](0013-codigo-en-ingles-interfaz-en-espanol.md) | Code in English, user interface in Spanish | Accepted |
+| [0014](0014-superadministrador-y-aprobacion.md) | Platform administrator and approval of companies | Accepted |
 
 For a new decision, copy [plantilla.md](plantilla.md) using the next number.

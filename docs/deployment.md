@@ -125,6 +125,8 @@ nano .env
 | `DB_PASSWORD` | The first generated value |
 | `JWT_SECRET` | The second generated value |
 | `CORS_ALLOWED_ORIGINS` | The Cloudflare Pages URL of the frontend, with `https://` and without a final slash |
+| `PLATFORM_ADMIN_EMAIL` | The email you will use to approve and manage the companies (see [Platform administrator](#platform-administrator)) |
+| `PLATFORM_ADMIN_PASSWORD` | A strong password for that account, for example from `openssl rand -hex 16` |
 | `GOOGLE_CLIENT_ID` | Your Google client ID, or empty to disable Google sign-in (see [section 8](#8-google-sign-in-optional)) |
 
 The other variables work as they are. If you do not know the Cloudflare Pages URL yet, keep the example, correct it once the frontend is published, and apply the change with `docker compose -f docker-compose.prod.yml up -d`.
@@ -157,7 +159,25 @@ docker compose -f docker-compose.prod.yml ps
 
 `db` and `backend` should be `healthy` (the backend can take a few minutes); `caddy` and `backup` should be `Up`. Then open `https://DOMAIN/actuator/health` in the browser: it should show `"status":"UP"`.
 
-The VM only serves the API, so `https://DOMAIN` by itself answers with a 401 error. That is expected. Once the frontend is published, open its Cloudflare Pages URL and create the administrator account.
+The VM only serves the API, so `https://DOMAIN` by itself answers with a 401 error. That is expected. Once the frontend is published, open its Cloudflare Pages URL and sign in with the platform administrator.
+
+### Platform administrator
+
+New companies cannot sign in until the platform administrator approves them. That account is not created with the sign-up form: the API creates it on startup from `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD`.
+
+- Use an email that **does not belong to any company** in the system. If it does, the API keeps that account as it is and logs an error.
+- The password needs 8 to 100 characters, with at least one letter and one number.
+- To replace the password or the email, change `.env` and run `docker compose -f docker-compose.prod.yml up -d`. If the email changes, the earlier administrator is deactivated.
+- If you change the password inside the application, restarts keep it until you change `PLATFORM_ADMIN_PASSWORD`.
+- With both empty, new companies stay pending. Emptying them later does not remove an administrator that already exists.
+
+To check it:
+
+```bash
+docker compose -f docker-compose.prod.yml logs backend | grep -i "platform admin"
+```
+
+Companies created before version 1.1.0 stay active and need no approval.
 
 ### Logs
 
@@ -175,6 +195,7 @@ docker compose -f docker-compose.prod.yml logs --tail 50 caddy
 | `backend` is `unhealthy` or restarts | `logs backend`. Usually a missing variable or a `DB_PASSWORD` changed after the first start |
 | A build stops with `Killed` | Swap is missing (step 3) |
 | `no space left on device` | `df -h /`, then `docker image prune -f` and `docker builder prune -f` |
+| The platform administrator cannot sign in | `logs backend`: look for `Platform administrator NOT configured`, which gives the reason |
 | Error 502 | The backend is still starting. If it stays, check `logs backend` |
 | The frontend opens but cannot connect, and the browser console mentions CORS | `CORS_ALLOWED_ORIGINS` must match the address of the frontend exactly. After changing it, run `docker compose -f docker-compose.prod.yml up -d` |
 
@@ -188,6 +209,8 @@ docker compose -f docker-compose.prod.yml logs --tail 50 caddy
 4. Update the VM as described below. Cloudflare Pages publishes the frontend separately.
 
 ## 9. Update to a new version
+
+When you update from version 1.0, first add `PLATFORM_ADMIN_EMAIL` and `PLATFORM_ADMIN_PASSWORD` to `deploy/.env` ([details](#platform-administrator)). The new columns are added on startup and the existing companies stay active.
 
 Push the changes from your PC, then on the VM:
 
