@@ -67,7 +67,7 @@ jobs:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/agropesa
           SPRING_DATASOURCE_USERNAME: agropesa
           SPRING_DATASOURCE_PASSWORD: agropesa
-        run: ./mvnw -B test -Dtest=FullApiFlowTest
+        run: ./mvnw -B test -Dtest=FullApiFlowTest,AccountAccessTest,AdminApiTest,PlatformAdminTest,GoogleSignInTest
 
   docker:
     name: Build Docker image
