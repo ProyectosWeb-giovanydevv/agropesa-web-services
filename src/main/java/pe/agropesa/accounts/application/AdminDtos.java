@@ -2,6 +2,7 @@ package pe.agropesa.accounts.application;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import pe.agropesa.accounts.domain.Account;
 import pe.agropesa.accounts.domain.Company;
 import pe.agropesa.accounts.domain.CompanyStatus;
 import pe.agropesa.accounts.domain.CompanyUsers;
@@ -53,6 +54,45 @@ public final class AdminDtos {
                     company.profileComplete(), users.contactName(), users.contactEmail(), users.count(),
                     users.lastLoginAt(), company.createdAt(), company.status(), company.statusReason(),
                     company.statusChangedAt(), company.approvedAt());
+        }
+    }
+
+    /**
+     * User of a client company.
+     *
+     * @param id                 account id
+     * @param companyId          company it belongs to
+     * @param name               full name
+     * @param email              login email
+     * @param active             {@code false} when it was deactivated
+     * @param mustChangePassword whether its password is temporary
+     * @param googleLinked       whether it can sign in with Google
+     * @param createdAt          creation time
+     * @param lastLoginAt        last sign-in, or {@code null}
+     */
+    public record AdminUserDto(UUID id, UUID companyId, String name, String email, boolean active,
+                               boolean mustChangePassword, boolean googleLinked, LocalDateTime createdAt,
+                               LocalDateTime lastLoginAt) {
+
+        static AdminUserDto from(Account account) {
+            return new AdminUserDto(account.id(), account.companyId(), account.name(), account.email().value(),
+                    account.active(), account.mustChangePassword(), account.googleSubject() != null,
+                    account.createdAt(), account.lastLoginAt());
+        }
+    }
+
+    /**
+     * User with a new temporary password. The password is returned only this time: only its hash is stored.
+     *
+     * @param user              the user
+     * @param temporaryPassword password to hand over; it must be changed after signing in
+     */
+    public record TemporaryPasswordDto(AdminUserDto user, String temporaryPassword) {
+
+        /** Never prints the password. */
+        @Override
+        public String toString() {
+            return "TemporaryPasswordDto[user=" + user.id() + "]";
         }
     }
 }

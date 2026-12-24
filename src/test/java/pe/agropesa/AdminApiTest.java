@@ -2,6 +2,7 @@ package pe.agropesa;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,7 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** The platform administrator manages companies through the API, as the administration panel does. */
+/** The platform administrator manages companies and users through the API, as the administration panel does. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -152,5 +153,61 @@ class AdminApiTest {
         }
         assertThat(code(send(token, post(ADMIN + "/companies/" + companyId + "/suspend")
                 .content("{\"reason\":\"x\"}"), 403))).isEqualTo("ACCESS_DENIED");
+    }
+
+    String user(String userId, String action, int expected) throws Exception {
+        return send(admin, post(ADMIN + "/users/" + userId + "/" + action), expected);
+    }
+
+    @Test
+    void createUserAndForceThePasswordChange() throws Exception {
+        company("approve", "", 200);
+        String newEmail = "helper+" + email;
+        String body = "{\"name\":\"Luis Ramos\",\"email\":\"" + newEmail + "\"}";
+        String created = company("users", body, 201);
+        String password = text(created, "$.temporaryPassword");
+        assertThat(JsonPath.<Boolean>read(created, "$.user.mustChangePassword")).isTrue();
+        assertThat(code(company("users", body, 409))).isEqualTo("EMAIL_ALREADY_REGISTERED");
+
+        String token = JsonPath.read(login(newEmail, password, 200), "$.token");
+        assertThat(code(send(token, get("/api/v1/suppliers"), 403))).isEqualTo("PASSWORD_CHANGE_REQUIRED");
+        send(token, patch("/api/v1/auth/me/password").content("{\"currentPassword\":\"" + password
+                + "\",\"newPassword\":\"nueva-clave1\"}"), 204);
+        send(token, get("/api/v1/suppliers"), 200);
+
+        String users = send(admin, get(ADMIN + "/companies/" + companyId + "/users"), 200);
+        assertThat(JsonPath.<List<String>>read(users, "$[*].email")).containsExactly(email, newEmail);
+        assertThat(users).doesNotContain("assword\":\"");
+        // The first user is still the contact of the company
+        String detail = send(admin, get(ADMIN + "/companies/" + companyId), 200);
+        assertThat(text(detail, "$.contactEmail")).isEqualTo(email);
+        assertThat(JsonPath.<Integer>read(detail, "$.usersCount")).isEqualTo(2);
+    }
+
+    @Test
+    void resetPasswordAndDeactivateAUser() throws Exception {
+        company("approve", "", 200);
+        String session = login(email, PASSWORD, 200);
+        String token = text(session, "$.token");
+        String userId = text(session, "$.user.id");
+
+        String password = text(user(userId, "reset-password", 200), "$.temporaryPassword");
+        assertThat(code(send(token, get("/api/v1/suppliers"), 403))).isEqualTo("PASSWORD_CHANGE_REQUIRED");
+        login(email, PASSWORD, 401);
+        login(email, password, 200);
+
+        assertThat(JsonPath.<Boolean>read(user(userId, "deactivate", 200), "$.active")).isFalse();
+        assertThat(code(send(token, get("/api/v1/auth/me"), 403))).isEqualTo("USER_INACTIVE");
+        assertThat(JsonPath.<Boolean>read(user(userId, "activate", 200), "$.active")).isTrue();
+        send(token, get("/api/v1/auth/me"), 200);
+    }
+
+    @Test
+    void thePlatformAdministratorIsNotManagedHere() throws Exception {
+        String adminId = text(login(adminEmail, adminPassword, 200), "$.user.id");
+        assertThat(code(user(adminId, "deactivate", 422))).isEqualTo("CANNOT_DEACTIVATE_SELF");
+        assertThat(code(user(adminId, "reset-password", 404))).isEqualTo("USER_NOT_FOUND");
+        assertThat(code(user(UUID.randomUUID().toString(), "activate", 404))).isEqualTo("USER_NOT_FOUND");
+        send(admin, get(ADMIN + "/summary"), 200);
     }
 }
