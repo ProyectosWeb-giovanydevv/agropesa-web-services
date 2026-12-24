@@ -6,7 +6,7 @@ import pe.agropesa.shared.domain.ConflictException;
 import pe.agropesa.shared.domain.Guard;
 
 /**
- * Aggregate root: credentials of the administrator. An account has a password, a linked Google identity or both.
+ * Aggregate root: credentials of a user. An account has a password, a linked Google identity or both.
  */
 public class Account {
 
@@ -14,13 +14,17 @@ public class Account {
     private final UUID companyId;
     private final String name;
     private final Email email;
-    private final String passwordHash;
+    private String passwordHash;
     private String googleSubject;
     private final LocalDateTime createdAt;
     private LocalDateTime lastLoginAt;
+    private final AccountRole role;
+    private boolean active;
+    private boolean mustChangePassword;
 
     private Account(UUID id, UUID companyId, String name, Email email, String passwordHash, String googleSubject,
-                    LocalDateTime createdAt, LocalDateTime lastLoginAt) {
+                    LocalDateTime createdAt, LocalDateTime lastLoginAt, AccountRole role, boolean active,
+                    boolean mustChangePassword) {
         this.id = Guard.notNull(id, "id");
         this.companyId = Guard.notNull(companyId, "companyId");
         this.name = Guard.text(name, "nombre", 120);
@@ -29,6 +33,9 @@ public class Account {
         this.googleSubject = googleSubject;
         this.createdAt = createdAt;
         this.lastLoginAt = lastLoginAt;
+        this.role = Guard.notNull(role, "rol");
+        this.active = active;
+        this.mustChangePassword = mustChangePassword;
         Guard.check(passwordHash != null || googleSubject != null, "ACCOUNT_WITHOUT_CREDENTIAL",
                 "La cuenta necesita contraseña o Google");
     }
@@ -45,7 +52,23 @@ public class Account {
      */
     public static Account withPassword(UUID companyId, String name, Email email, String passwordHash, LocalDateTime now) {
         return new Account(UUID.randomUUID(), companyId, name, email, Guard.notNull(passwordHash, "contraseña"),
-                null, now, now);
+                null, now, null, AccountRole.ADMIN, true, false);
+    }
+
+    /**
+     * Factory for a user created by the platform administrator: the password is temporary.
+     *
+     * @param companyId    company the account belongs to
+     * @param name         full name
+     * @param email        login email
+     * @param passwordHash hash of the temporary password
+     * @param now          current time
+     * @return a new account that must change its password
+     */
+    public static Account withTemporaryPassword(UUID companyId, String name, Email email, String passwordHash,
+                                                LocalDateTime now) {
+        return new Account(UUID.randomUUID(), companyId, name, email, Guard.notNull(passwordHash, "contraseña"),
+                null, now, null, AccountRole.ADMIN, true, true);
     }
 
     /**
@@ -60,7 +83,7 @@ public class Account {
      */
     public static Account withGoogle(UUID companyId, String name, Email email, String googleSubject, LocalDateTime now) {
         return new Account(UUID.randomUUID(), companyId, name, email, null, Guard.notNull(googleSubject, "googleSubject"),
-                now, now);
+                now, null, AccountRole.ADMIN, true, false);
     }
 
     /**
@@ -69,8 +92,10 @@ public class Account {
      * @return the account
      */
     public static Account restore(UUID id, UUID companyId, String name, Email email, String passwordHash,
-                                  String googleSubject, LocalDateTime createdAt, LocalDateTime lastLoginAt) {
-        return new Account(id, companyId, name, email, passwordHash, googleSubject, createdAt, lastLoginAt);
+                                  String googleSubject, LocalDateTime createdAt, LocalDateTime lastLoginAt,
+                                  AccountRole role, boolean active, boolean mustChangePassword) {
+        return new Account(id, companyId, name, email, passwordHash, googleSubject, createdAt, lastLoginAt, role,
+                active, mustChangePassword);
     }
 
     /**
@@ -89,6 +114,28 @@ public class Account {
     /** @return {@code true} when the account can sign in with a password */
     public boolean hasPassword() {
         return passwordHash != null;
+    }
+
+    /** @param hash hash of the password chosen by the user; it is no longer temporary */
+    public void changePassword(String hash) {
+        this.passwordHash = Guard.notNull(hash, "contraseña");
+        this.mustChangePassword = false;
+    }
+
+    /** @param hash hash of a temporary password that the user must change after signing in */
+    public void assignTemporaryPassword(String hash) {
+        this.passwordHash = Guard.notNull(hash, "contraseña");
+        this.mustChangePassword = true;
+    }
+
+    /** Blocks the account without deleting it. */
+    public void deactivate() {
+        this.active = false;
+    }
+
+    /** Lets the account sign in again. */
+    public void activate() {
+        this.active = true;
     }
 
     /** @param now time of the successful sign-in */
@@ -134,5 +181,20 @@ public class Account {
     /** @return time of the last successful sign-in */
     public LocalDateTime lastLoginAt() {
         return lastLoginAt;
+    }
+
+    /** @return role of the account */
+    public AccountRole role() {
+        return role;
+    }
+
+    /** @return {@code false} when the account was deactivated */
+    public boolean active() {
+        return active;
+    }
+
+    /** @return {@code true} while the password is a temporary one */
+    public boolean mustChangePassword() {
+        return mustChangePassword;
     }
 }

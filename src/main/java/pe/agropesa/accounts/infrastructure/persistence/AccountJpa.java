@@ -2,6 +2,8 @@ package pe.agropesa.accounts.infrastructure.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -9,6 +11,7 @@ import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import pe.agropesa.accounts.domain.AccountRole;
 
 /** JPA entity of table {@code account}. */
 @Entity
@@ -34,6 +37,16 @@ public class AccountJpa {
     LocalDateTime createdAt;
     @Column(name = "last_login_at")
     LocalDateTime lastLoginAt;
+    /** {@code null} in accounts created before this column existed: they are {@code ADMIN}. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    AccountRole role;
+    /** {@code null} means active. */
+    @Column
+    Boolean active;
+    /** {@code null} means no. */
+    @Column(name = "must_change_password")
+    Boolean mustChangePassword;
     @Version
     Long version;
 

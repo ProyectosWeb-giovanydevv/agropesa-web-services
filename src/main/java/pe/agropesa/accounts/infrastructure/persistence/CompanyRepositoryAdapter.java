@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Repository;
 import pe.agropesa.accounts.domain.Company;
 import pe.agropesa.accounts.domain.CompanyRepository;
+import pe.agropesa.accounts.domain.CompanyStatus;
 import pe.agropesa.accounts.domain.Ruc;
 
 /** Persistence adapter of {@link Company}. */
@@ -19,8 +20,7 @@ class CompanyRepositoryAdapter implements CompanyRepository {
 
     @Override
     public Optional<Company> findById(UUID id) {
-        return companies.findById(id).map(row -> Company.restore(row.id, row.name,
-                row.ruc == null ? null : new Ruc(row.ruc), row.phone, row.address, row.profileComplete, row.createdAt));
+        return companies.findById(id).map(CompanyRepositoryAdapter::toDomain);
     }
 
     @Override
@@ -40,7 +40,17 @@ class CompanyRepositoryAdapter implements CompanyRepository {
         row.address = company.address();
         row.profileComplete = company.profileComplete();
         row.createdAt = company.createdAt();
+        row.status = company.status();
+        row.statusReason = company.statusReason();
+        row.statusChangedAt = company.statusChangedAt();
+        row.approvedAt = company.approvedAt();
         companies.save(row);
         return company;
+    }
+
+    private static Company toDomain(CompanyJpa row) {
+        return Company.restore(row.id, row.name, row.ruc == null ? null : new Ruc(row.ruc), row.phone, row.address,
+                row.profileComplete, row.createdAt, row.status == null ? CompanyStatus.ACTIVE : row.status,
+                row.statusReason, row.statusChangedAt, row.approvedAt);
     }
 }
