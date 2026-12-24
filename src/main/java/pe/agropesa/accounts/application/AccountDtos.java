@@ -23,13 +23,15 @@ public final class AccountDtos {
      * @param googleLinked whether a Google account is linked
      * @param role         role of the account
      * @param mustChangePassword whether the password is temporary and must be changed before working
+     * @param termsVersion version of the terms the user accepted, or {@code null}
      */
     public record UserDto(UUID id, String name, String email, boolean hasPassword, boolean googleLinked,
-                          AccountRole role, boolean mustChangePassword) {
+                          AccountRole role, boolean mustChangePassword, String termsVersion) {
 
         static UserDto from(Account account) {
             return new UserDto(account.id(), account.name(), account.email().value(), account.hasPassword(),
-                    account.googleSubject() != null, account.role(), account.mustChangePassword());
+                    account.googleSubject() != null, account.role(), account.mustChangePassword(),
+                    account.termsVersion());
         }
     }
 
@@ -70,7 +72,7 @@ public final class AccountDtos {
 
     /** Sign-up data: administrator and company. */
     public record RegisterCommand(String name, String email, String password, String companyName,
-                                  String ruc, String phone, String address) {
+                                  String ruc, String phone, String address, boolean acceptTerms) {
     }
 
     /** New business data of the company. */

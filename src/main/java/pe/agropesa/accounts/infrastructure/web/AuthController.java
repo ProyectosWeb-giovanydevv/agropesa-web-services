@@ -40,7 +40,8 @@ class AuthController {
                            @NotBlank @Size(max = 150) String companyName,
                            @Size(max = 11) String ruc,
                            @Size(max = 30) String phone,
-                           @Size(max = 200) String address) {
+                           @Size(max = 200) String address,
+                           Boolean acceptTerms) {
     }
 
     /** Email and password sign-in. */
@@ -52,8 +53,8 @@ class AuthController {
                                  @NotBlank @Size(min = 8, max = 100) String newPassword) {
     }
 
-    /** Google sign-in. */
-    record GoogleLoginRequest(@NotBlank String idToken) {
+    /** Google sign-in. {@code acceptTerms} is only needed the first time, when the account is created. */
+    record GoogleLoginRequest(@NotBlank String idToken, Boolean acceptTerms) {
     }
 
     @Operation(summary = "Create the administrator account and its company. The company waits for approval, so there is no token yet")
@@ -61,7 +62,8 @@ class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     SessionDto register(@Valid @RequestBody RegisterRequest request) {
         return service.register(new RegisterCommand(request.name(), request.email(), request.password(),
-                request.companyName(), request.ruc(), request.phone(), request.address()));
+                request.companyName(), request.ruc(), request.phone(), request.address(),
+                Boolean.TRUE.equals(request.acceptTerms())));
     }
 
     @Operation(summary = "Sign in with email and password")
@@ -73,7 +75,7 @@ class AuthController {
     @Operation(summary = "Sign in with Google (send the ID token from Google Identity Services)")
     @PostMapping("/google")
     SessionDto google(@Valid @RequestBody GoogleLoginRequest request) {
-        return service.loginWithGoogle(request.idToken());
+        return service.loginWithGoogle(request.idToken(), Boolean.TRUE.equals(request.acceptTerms()));
     }
 
     @Operation(summary = "Current session data with a renewed token")

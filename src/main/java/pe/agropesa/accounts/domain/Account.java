@@ -21,10 +21,12 @@ public class Account {
     private final AccountRole role;
     private boolean active;
     private boolean mustChangePassword;
+    private LocalDateTime termsAcceptedAt;
+    private String termsVersion;
 
     private Account(UUID id, UUID companyId, String name, Email email, String passwordHash, String googleSubject,
                     LocalDateTime createdAt, LocalDateTime lastLoginAt, AccountRole role, boolean active,
-                    boolean mustChangePassword) {
+                    boolean mustChangePassword, LocalDateTime termsAcceptedAt, String termsVersion) {
         this.id = Guard.notNull(id, "id");
         this.companyId = Guard.notNull(companyId, "companyId");
         this.name = Guard.text(name, "nombre", 120);
@@ -36,6 +38,8 @@ public class Account {
         this.role = Guard.notNull(role, "rol");
         this.active = active;
         this.mustChangePassword = mustChangePassword;
+        this.termsAcceptedAt = termsAcceptedAt;
+        this.termsVersion = termsVersion;
         Guard.check(passwordHash != null || googleSubject != null, "ACCOUNT_WITHOUT_CREDENTIAL",
                 "La cuenta necesita contraseña o Google");
     }
@@ -52,7 +56,7 @@ public class Account {
      */
     public static Account withPassword(UUID companyId, String name, Email email, String passwordHash, LocalDateTime now) {
         return new Account(UUID.randomUUID(), companyId, name, email, Guard.notNull(passwordHash, "contraseña"),
-                null, now, null, AccountRole.ADMIN, true, false);
+                null, now, null, AccountRole.ADMIN, true, false, null, null);
     }
 
     /**
@@ -68,7 +72,7 @@ public class Account {
     public static Account withTemporaryPassword(UUID companyId, String name, Email email, String passwordHash,
                                                 LocalDateTime now) {
         return new Account(UUID.randomUUID(), companyId, name, email, Guard.notNull(passwordHash, "contraseña"),
-                null, now, null, AccountRole.ADMIN, true, true);
+                null, now, null, AccountRole.ADMIN, true, true, null, null);
     }
 
     /**
@@ -83,7 +87,7 @@ public class Account {
      */
     public static Account withGoogle(UUID companyId, String name, Email email, String googleSubject, LocalDateTime now) {
         return new Account(UUID.randomUUID(), companyId, name, email, null, Guard.notNull(googleSubject, "googleSubject"),
-                now, null, AccountRole.ADMIN, true, false);
+                now, null, AccountRole.ADMIN, true, false, null, null);
     }
 
     /**
@@ -93,9 +97,10 @@ public class Account {
      */
     public static Account restore(UUID id, UUID companyId, String name, Email email, String passwordHash,
                                   String googleSubject, LocalDateTime createdAt, LocalDateTime lastLoginAt,
-                                  AccountRole role, boolean active, boolean mustChangePassword) {
+                                  AccountRole role, boolean active, boolean mustChangePassword,
+                                  LocalDateTime termsAcceptedAt, String termsVersion) {
         return new Account(id, companyId, name, email, passwordHash, googleSubject, createdAt, lastLoginAt, role,
-                active, mustChangePassword);
+                active, mustChangePassword, termsAcceptedAt, termsVersion);
     }
 
     /**
@@ -114,6 +119,17 @@ public class Account {
     /** @return {@code true} when the account can sign in with a password */
     public boolean hasPassword() {
         return passwordHash != null;
+    }
+
+    /**
+     * Records that the user accepted the terms and the privacy policy.
+     *
+     * @param version accepted version
+     * @param now     current time
+     */
+    public void acceptTerms(String version, LocalDateTime now) {
+        this.termsVersion = Guard.text(version, "versión de los términos", 20);
+        this.termsAcceptedAt = now;
     }
 
     /** @param hash hash of the password chosen by the user; it is no longer temporary */
@@ -196,5 +212,15 @@ public class Account {
     /** @return {@code true} while the password is a temporary one */
     public boolean mustChangePassword() {
         return mustChangePassword;
+    }
+
+    /** @return when the terms were accepted, or {@code null} for accounts older than this record */
+    public LocalDateTime termsAcceptedAt() {
+        return termsAcceptedAt;
+    }
+
+    /** @return accepted version of the terms, or {@code null} */
+    public String termsVersion() {
+        return termsVersion;
     }
 }

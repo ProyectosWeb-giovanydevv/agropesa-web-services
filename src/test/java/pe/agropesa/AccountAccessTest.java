@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.hamcrest.Matchers;
@@ -53,7 +54,7 @@ class AccountAccessTest {
     void signUp() throws Exception {
         email = "user+" + UUID.randomUUID() + "@correo.pe";
         String session = mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"name":"Rosa","email":"%s","password":"maracuya2026","companyName":"Acopio Rosa"}"""
+                        {"name":"Rosa","email":"%s","password":"maracuya2026","companyName":"Acopio Rosa","acceptTerms":true}"""
                         .formatted(email)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.token").isEmpty()).andExpect(jsonPath("$.expiresAt").isEmpty())
@@ -148,6 +149,26 @@ class AccountAccessTest {
         suppliers(token).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
+    @Test
+    void signingUpRequiresAcceptingTheTerms() throws Exception {
+        for (String terms : List.of("", ",\"acceptTerms\":false", ",\"acceptTerms\":null")) {
+            mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+                            {"name":"X","email":"terms+%s","password":"maracuya2026","companyName":"Y"%s}"""
+                            .formatted(email, terms)))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("TERMS_NOT_ACCEPTED"))
+                    .andExpect(jsonPath("$.detail")
+                            .value("Debes aceptar los Términos y Condiciones y la Política de Privacidad"));
+        }
+        assertThat(accounts.findByEmail(new Email("terms+" + email))).isEmpty();
+        Account account = accounts.findByEmail(new Email(email)).orElseThrow();
+        assertThat(account.termsVersion()).isEqualTo("2026-12-24");
+        assertThat(account.termsAcceptedAt()).isNotNull();
+        company(company -> company.approve(NOW));
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token()))
+                .andExpect(jsonPath("$.user.termsVersion").value("2026-12-24"));
+    }
+
     ResultActions changePassword(String token, String current, String next) throws Exception {
         return mvc.perform(patch("/api/v1/auth/me/password").header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -183,12 +204,15 @@ class AccountAccessTest {
     @Test
     void companiesOlderThanTheStatusKeepWorking() throws Exception {
         jdbc.update("update company set status = null, status_changed_at = null where id = ?", companyId);
-        jdbc.update("update account set role = null, active = null, must_change_password = null where email = ?", email);
+        jdbc.update("""
+                update account set role = null, active = null, must_change_password = null, terms_accepted_at = null,
+                terms_version = null where email = ?""", email);
         String token = token();
         suppliers(token).andExpect(status().isOk());
         mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andExpect(jsonPath("$.user.role").value("ADMIN"))
+                .andExpect(jsonPath("$.user.termsVersion").isEmpty())
                 .andExpect(jsonPath("$.user.mustChangePassword").value(false))
                 .andExpect(jsonPath("$.company.status").value("ACTIVE"));
     }

@@ -54,6 +54,8 @@ class AccountRepositoryAdapter implements AccountRepository {
         row.role = account.role();
         row.active = account.active();
         row.mustChangePassword = account.mustChangePassword();
+        row.termsAcceptedAt = account.termsAcceptedAt();
+        row.termsVersion = account.termsVersion();
         accounts.save(row);
         return account;
     }
@@ -61,7 +63,8 @@ class AccountRepositoryAdapter implements AccountRepository {
     private static Account toDomain(AccountJpa row) {
         return Account.restore(row.id, row.companyId, row.name, new Email(row.email), row.passwordHash,
                 row.googleSubject, row.createdAt, row.lastLoginAt,
-                roleOf(row.role), isActive(row.active), Boolean.TRUE.equals(row.mustChangePassword));
+                roleOf(row.role), isActive(row.active), Boolean.TRUE.equals(row.mustChangePassword),
+                row.termsAcceptedAt, row.termsVersion);
     }
 
     private static AccountRole roleOf(AccountRole stored) {

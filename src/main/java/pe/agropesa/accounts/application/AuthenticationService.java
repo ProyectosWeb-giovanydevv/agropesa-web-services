@@ -42,19 +42,22 @@ public class AuthenticationService {
     private final PasswordHasher passwordHasher;
     private final ExternalIdentityVerifier google;
     private final TokenIssuer tokenIssuer;
+    private final LegalProperties legal;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
     /** Creates the service with its ports. */
     public AuthenticationService(AccountRepository accounts, CompanyRepository companies, LogoRepository logos,
                                  PasswordHasher passwordHasher, ExternalIdentityVerifier google,
-                                 TokenIssuer tokenIssuer, ApplicationEventPublisher events, Clock clock) {
+                                 TokenIssuer tokenIssuer, LegalProperties legal, ApplicationEventPublisher events,
+                                 Clock clock) {
         this.accounts = accounts;
         this.companies = companies;
         this.logos = logos;
         this.passwordHasher = passwordHasher;
         this.google = google;
         this.tokenIssuer = tokenIssuer;
+        this.legal = legal;
         this.events = events;
         this.clock = clock;
     }
@@ -67,6 +70,7 @@ public class AuthenticationService {
      */
     @Transactional
     public SessionDto register(RegisterCommand command) {
+        requireTerms(command.acceptTerms());
         Email email = new Email(command.email());
         if (accounts.findByEmail(email).isPresent()) {
             throw new ConflictException("EMAIL_ALREADY_REGISTERED", "Ya existe una cuenta con ese correo");
@@ -79,8 +83,10 @@ public class AuthenticationService {
         LocalDateTime now = LocalDateTime.now(clock);
         Company company = companies.save(Company.register(command.companyName(), ruc, command.phone(),
                 command.address(), now));
-        Account account = accounts.save(Account.withPassword(company.id(), command.name(), email,
-                passwordHasher.hash(command.password()), now));
+        Account account = Account.withPassword(company.id(), command.name(), email,
+                passwordHasher.hash(command.password()), now);
+        account.acceptTerms(legal.termsVersion(), now);
+        accounts.save(account);
         events.publishEvent(new CompanyRegistered(company.id(), clock.instant()));
         return withoutToken(account, company);
     }
@@ -117,12 +123,13 @@ public class AuthenticationService {
      * linked; otherwise a new account is created with a provisional company ({@code profileComplete=false})
      * that the client must complete, and it waits for approval like any other sign-up.
      *
-     * @param idToken ID token from Google Identity Services
+     * @param idToken     ID token from Google Identity Services
+     * @param acceptTerms whether the user accepted the terms; only needed to create an account
      * @return a session, without token when the account was just created
      * @throws ForbiddenException when the user is deactivated or the company is not active
      */
     @Transactional
-    public SessionDto loginWithGoogle(String idToken) {
+    public SessionDto loginWithGoogle(String idToken, boolean acceptTerms) {
         if (!google.isConfigured()) {
             throw new ServiceUnavailableException("GOOGLE_NOT_CONFIGURED",
                     "El inicio de sesión con Google no está configurado en el servidor");
@@ -143,9 +150,12 @@ public class AuthenticationService {
             account.linkGoogle(identity.subject());
             return signIn(account, now);
         }
+        requireTerms(acceptTerms);
         String name = identity.name() == null || identity.name().isBlank() ? identity.email().value() : identity.name();
         Company company = companies.save(Company.provisional(name, now));
-        Account account = accounts.save(Account.withGoogle(company.id(), name, identity.email(), identity.subject(), now));
+        Account account = Account.withGoogle(company.id(), name, identity.email(), identity.subject(), now);
+        account.acceptTerms(legal.termsVersion(), now);
+        accounts.save(account);
         events.publishEvent(new CompanyRegistered(company.id(), clock.instant()));
         return withoutToken(account, company);
     }
@@ -203,6 +213,11 @@ public class AuthenticationService {
                 account.role());
         return new SessionDto(token.token(), "Bearer", token.expiresAt(), UserDto.from(account),
                 CompanyDto.from(company, logos.findByCompany(company.id()).isPresent()));
+    }
+
+    private static void requireTerms(boolean accepted) {
+        Guard.check(accepted, "TERMS_NOT_ACCEPTED",
+                "Debes aceptar los Términos y Condiciones y la Política de Privacidad");
     }
 
     private Account load(UUID accountId) {

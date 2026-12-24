@@ -47,6 +47,11 @@ public class AccountJpa {
     /** {@code null} means no. */
     @Column(name = "must_change_password")
     Boolean mustChangePassword;
+    /** {@code null} in accounts that never accepted the terms in this system. */
+    @Column(name = "terms_accepted_at")
+    LocalDateTime termsAcceptedAt;
+    @Column(name = "terms_version", length = 20)
+    String termsVersion;
     @Version
     Long version;
 

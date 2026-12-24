@@ -58,7 +58,7 @@ class FullApiFlowTest {
     String register(String email) throws Exception {
         MvcResult result = mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
                         {"name":"Juan Pérez","email":"%s","password":"maracuya2026",
-                         "companyName":"Acopio Pérez","phone":"987654321"}""".formatted(email)))
+                         "companyName":"Acopio Pérez","phone":"987654321","acceptTerms":true}""".formatted(email)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.token").isEmpty())
                 .andExpect(jsonPath("$.company.profileComplete").value(true))
@@ -131,10 +131,10 @@ class FullApiFlowTest {
                         .content("{\"email\":\"" + email + "\",\"password\":\"otra-clave1\"}"))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
         mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"name":"X","email":"%s","password":"maracuya2026","companyName":"Y"}""".formatted(email)))
+                        {"name":"X","email":"%s","password":"maracuya2026","companyName":"Y","acceptTerms":true}""".formatted(email)))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EMAIL_ALREADY_REGISTERED"));
         mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"name":"X","email":"other+%s","password":"maracuya2026","companyName":"Y","ruc":"20100070971"}"""
+                        {"name":"X","email":"other+%s","password":"maracuya2026","companyName":"Y","ruc":"20100070971","acceptTerms":true}"""
                         .formatted(UUID.randomUUID() + "@x.pe")))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("INVALID_RUC"));
         mvc.perform(post("/api/v1/auth/google").contentType(MediaType.APPLICATION_JSON).content("{\"idToken\":\"abc\"}"))
