@@ -11,6 +11,7 @@ import pe.agropesa.accounts.application.AccountDtos.CompanyDto;
 import pe.agropesa.accounts.application.AccountDtos.RegisterCommand;
 import pe.agropesa.accounts.application.AccountDtos.SessionDto;
 import pe.agropesa.accounts.application.AccountDtos.UserDto;
+import pe.agropesa.accounts.domain.AccessState;
 import pe.agropesa.accounts.domain.Account;
 import pe.agropesa.accounts.domain.AccountRepository;
 import pe.agropesa.accounts.domain.Company;
@@ -25,6 +26,7 @@ import pe.agropesa.accounts.domain.PasswordHasher;
 import pe.agropesa.accounts.domain.Ruc;
 import pe.agropesa.accounts.domain.ServiceUnavailableException;
 import pe.agropesa.shared.domain.ConflictException;
+import pe.agropesa.shared.domain.ForbiddenException;
 import pe.agropesa.shared.domain.Guard;
 import pe.agropesa.shared.domain.NotFoundException;
 
@@ -64,7 +66,7 @@ public class AuthenticationService {
      * Creates the administrator account and its company, then publishes {@link CompanyRegistered}.
      *
      * @param command sign-up data
-     * @return a session for the new account
+     * @return the new account and company, without token: the company waits for approval
      */
     @Transactional
     public SessionDto register(RegisterCommand command) {
@@ -83,7 +85,7 @@ public class AuthenticationService {
         Account account = accounts.save(Account.withPassword(company.id(), command.name(), email,
                 passwordHasher.hash(command.password()), now));
         events.publishEvent(new CompanyRegistered(company.id(), clock.instant()));
-        return session(account, company);
+        return withoutToken(account, company);
     }
 
     /**
@@ -93,6 +95,7 @@ public class AuthenticationService {
      * @param password  typed password
      * @return a new session
      * @throws InvalidCredentialsException when the email or the password are wrong
+     * @throws ForbiddenException          when the user is deactivated or the company is not active
      */
     @Transactional
     public SessionDto login(String emailText, String password) {
@@ -109,18 +112,17 @@ public class AuthenticationService {
         if (password == null || !passwordHasher.matches(password, account.passwordHash())) {
             throw new InvalidCredentialsException();
         }
-        account.recordLogin(LocalDateTime.now(clock));
-        accounts.save(account);
-        return session(account, companyOf(account));
+        return signIn(account, LocalDateTime.now(clock));
     }
 
     /**
      * Signs in with Google. A known subject signs in; a verified email that already has an account gets Google
      * linked; otherwise a new account is created with a provisional company ({@code profileComplete=false})
-     * that the client must complete.
+     * that the client must complete, and it waits for approval like any other sign-up.
      *
      * @param idToken ID token from Google Identity Services
-     * @return a session
+     * @return a session, without token when the account was just created
+     * @throws ForbiddenException when the user is deactivated or the company is not active
      */
     @Transactional
     public SessionDto loginWithGoogle(String idToken) {
@@ -148,7 +150,7 @@ public class AuthenticationService {
         Company company = companies.save(Company.provisional(name, now));
         Account account = accounts.save(Account.withGoogle(company.id(), name, identity.email(), identity.subject(), now));
         events.publishEvent(new CompanyRegistered(company.id(), clock.instant()));
-        return session(account, company);
+        return withoutToken(account, company);
     }
 
     /**
@@ -163,9 +165,11 @@ public class AuthenticationService {
     }
 
     private SessionDto signIn(Account account, LocalDateTime now) {
+        Company company = companyOf(account);
+        AccessState.of(account, company).ensureAllowed();
         account.recordLogin(now);
         accounts.save(account);
-        return session(account, companyOf(account));
+        return session(account, company);
     }
 
     private Company companyOf(Account account) {
@@ -173,8 +177,13 @@ public class AuthenticationService {
                 .orElseThrow(() -> new NotFoundException("COMPANY", "la empresa", account.companyId()));
     }
 
+    private static SessionDto withoutToken(Account account, Company company) {
+        return new SessionDto(null, "Bearer", null, UserDto.from(account), CompanyDto.from(company, false));
+    }
+
     private SessionDto session(Account account, Company company) {
-        TokenIssuer.IssuedToken token = tokenIssuer.issue(account.id(), company.id(), account.email().value());
+        TokenIssuer.IssuedToken token = tokenIssuer.issue(account.id(), company.id(), account.email().value(),
+                account.role());
         return new SessionDto(token.token(), "Bearer", token.expiresAt(), UserDto.from(account),
                 CompanyDto.from(company, logos.findByCompany(company.id()).isPresent()));
     }

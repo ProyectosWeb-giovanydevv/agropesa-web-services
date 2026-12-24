@@ -24,6 +24,7 @@ import pe.agropesa.accounts.domain.ServiceUnavailableException;
 import pe.agropesa.shared.domain.BusinessRuleException;
 import pe.agropesa.shared.domain.ConflictException;
 import pe.agropesa.shared.domain.DomainException;
+import pe.agropesa.shared.domain.ForbiddenException;
 import pe.agropesa.shared.domain.NotFoundException;
 
 /**
@@ -40,6 +41,7 @@ class GlobalExceptionHandler {
         HttpStatus status = switch (e) {
             case NotFoundException ignored -> HttpStatus.NOT_FOUND;
             case ConflictException ignored -> HttpStatus.CONFLICT;
+            case ForbiddenException ignored -> HttpStatus.FORBIDDEN;
             case InvalidCredentialsException ignored -> HttpStatus.UNAUTHORIZED;
             case ServiceUnavailableException ignored -> HttpStatus.SERVICE_UNAVAILABLE;
             case BusinessRuleException ignored -> HttpStatus.UNPROCESSABLE_CONTENT;

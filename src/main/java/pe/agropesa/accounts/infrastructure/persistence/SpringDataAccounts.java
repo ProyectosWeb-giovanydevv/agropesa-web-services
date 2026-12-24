@@ -3,6 +3,10 @@ package pe.agropesa.accounts.infrastructure.persistence;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import pe.agropesa.accounts.domain.AccountRole;
+import pe.agropesa.accounts.domain.CompanyStatus;
 
 /** Spring Data repository of {@link AccountJpa}. */
 interface SpringDataAccounts extends JpaRepository<AccountJpa, UUID> {
@@ -10,6 +14,23 @@ interface SpringDataAccounts extends JpaRepository<AccountJpa, UUID> {
     Optional<AccountJpa> findByEmail(String email);
 
     Optional<AccountJpa> findByGoogleSubject(String googleSubject);
+
+    @Query("""
+            select a.role as role, a.active as active, c.status as status, c.statusReason as statusReason
+            from AccountJpa a left join CompanyJpa c on c.id = a.companyId
+            where a.id = :id""")
+    Optional<AccessRow> findAccessRow(@Param("id") UUID id);
+
+    /** Projection of the columns checked on every request. */
+    interface AccessRow {
+        AccountRole getRole();
+
+        Boolean getActive();
+
+        CompanyStatus getStatus();
+
+        String getStatusReason();
+    }
 }
 
 /** Spring Data repository of {@link CompanyJpa}. */

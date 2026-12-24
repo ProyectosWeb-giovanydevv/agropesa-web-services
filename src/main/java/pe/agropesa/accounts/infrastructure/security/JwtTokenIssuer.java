@@ -10,6 +10,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Component;
 import pe.agropesa.accounts.application.TokenIssuer;
+import pe.agropesa.accounts.domain.AccountRole;
 import pe.agropesa.shared.infrastructure.security.SecurityProperties;
 
 /** Issues HS256-signed JWTs. The {@code companyId} claim is the tenant of every query. */
@@ -27,7 +28,7 @@ class JwtTokenIssuer implements TokenIssuer {
     }
 
     @Override
-    public IssuedToken issue(UUID accountId, UUID companyId, String email) {
+    public IssuedToken issue(UUID accountId, UUID companyId, String email, AccountRole role) {
         Instant now = clock.instant();
         Instant expiresAt = now.plus(properties.tokenDuration());
         JwtClaimsSet claims = JwtClaimsSet.builder()
@@ -37,7 +38,7 @@ class JwtTokenIssuer implements TokenIssuer {
                 .expiresAt(expiresAt)
                 .claim("companyId", companyId.toString())
                 .claim("email", email)
-                .claim("role", "ADMIN")
+                .claim("role", role.name())
                 .build();
         String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();

@@ -17,6 +17,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
@@ -33,6 +34,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import pe.agropesa.accounts.domain.Company;
+import pe.agropesa.accounts.domain.CompanyRepository;
 
 /** Walks the real business flow through the whole API (in-memory H2, or PostgreSQL in CI). */
 @SpringBootTest
@@ -41,6 +44,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class FullApiFlowTest {
     @Autowired
     MockMvc mvc;
+    @Autowired
+    CompanyRepository companies;
 
     String token;
     String today = LocalDate.now(ZoneId.of("America/Lima")).toString();
@@ -55,10 +60,22 @@ class FullApiFlowTest {
                         {"name":"Juan Pérez","email":"%s","password":"maracuya2026",
                          "companyName":"Acopio Pérez","phone":"987654321"}""".formatted(email)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.token").isEmpty())
                 .andExpect(jsonPath("$.company.profileComplete").value(true))
+                .andExpect(jsonPath("$.company.status").value("PENDING"))
                 .andReturn();
-        return JsonPath.read(result.getResponse().getContentAsString(), "$.token");
+        approve(UUID.fromString(JsonPath.read(result.getResponse().getContentAsString(), "$.company.id")));
+        String session = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"maracuya2026\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(session, "$.token");
+    }
+
+    /** Approves the company directly; the administration API has its own test. */
+    void approve(UUID companyId) {
+        Company company = companies.findById(companyId).orElseThrow();
+        company.approve(LocalDateTime.now());
+        companies.save(company);
     }
 
     MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder request) {

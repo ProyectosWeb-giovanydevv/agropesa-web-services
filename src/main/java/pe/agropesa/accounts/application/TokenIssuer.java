@@ -2,6 +2,7 @@ package pe.agropesa.accounts.application;
 
 import java.time.Instant;
 import java.util.UUID;
+import pe.agropesa.accounts.domain.AccountRole;
 
 /** Port: issues the session token of this API (a JWT in infrastructure). */
 public interface TokenIssuer {
@@ -10,9 +11,10 @@ public interface TokenIssuer {
      * @param accountId account that signs in
      * @param companyId company (tenant) of the account
      * @param email     email of the account
+     * @param role      role of the account
      * @return the signed token and its expiration
      */
-    IssuedToken issue(UUID accountId, UUID companyId, String email);
+    IssuedToken issue(UUID accountId, UUID companyId, String email, AccountRole role);
 
     /**
      * @param token     signed token

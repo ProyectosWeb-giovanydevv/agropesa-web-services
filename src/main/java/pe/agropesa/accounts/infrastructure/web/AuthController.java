@@ -50,7 +50,7 @@ class AuthController {
     record GoogleLoginRequest(@NotBlank String idToken) {
     }
 
-    @Operation(summary = "Create the administrator account and its company")
+    @Operation(summary = "Create the administrator account and its company. The company waits for approval, so there is no token yet")
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     SessionDto register(@Valid @RequestBody RegisterRequest request) {

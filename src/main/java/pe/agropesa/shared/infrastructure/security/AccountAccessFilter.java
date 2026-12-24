@@ -1,0 +1,68 @@
+package pe.agropesa.shared.infrastructure.security;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.web.filter.OncePerRequestFilter;
+import pe.agropesa.shared.application.AccountAccess;
+import pe.agropesa.shared.application.AccountAccess.Grant;
+import pe.agropesa.shared.domain.ForbiddenException;
+
+/**
+ * Runs after the token is validated and checks in the database that its account may still work. It also replaces the
+ * authorities with the stored role, so a token never keeps a permission the account has lost.
+ *
+ * <p>Not a Spring bean on purpose: Spring Boot would also register it outside the security chain.</p>
+ */
+class AccountAccessFilter extends OncePerRequestFilter {
+
+    private final AccountAccess access;
+    private final SecurityErrorHandler errorHandler;
+    private final RequestMatcher publicEndpoints;
+
+    AccountAccessFilter(AccountAccess access, SecurityErrorHandler errorHandler, RequestMatcher publicEndpoints) {
+        this.access = access;
+        this.errorHandler = errorHandler;
+        this.publicEndpoints = publicEndpoints;
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return publicEndpoints.matches(request);
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        if (SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken token) {
+            Optional<Grant> grant;
+            try {
+                grant = access.verify(UUID.fromString(token.getToken().getSubject()));
+            } catch (ForbiddenException e) {
+                errorHandler.forbidden(request, response, e);
+                return;
+            }
+            if (grant.isEmpty()) {
+                SecurityContextHolder.clearContext();
+                errorHandler.commence(request, response, new InsufficientAuthenticationException("Unknown account"));
+                return;
+            }
+            SecurityContext context = SecurityContextHolder.createEmptyContext();
+            context.setAuthentication(new JwtAuthenticationToken(token.getToken(),
+                    List.of(new SimpleGrantedAuthority("ROLE_" + grant.get().role()))));
+            SecurityContextHolder.setContext(context);
+        }
+        chain.doFilter(request, response);
+    }
+}

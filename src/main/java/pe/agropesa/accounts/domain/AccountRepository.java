@@ -15,6 +15,9 @@ public interface AccountRepository {
     /** @return the account linked to that Google subject, if any */
     Optional<Account> findByGoogleSubject(String subject);
 
+    /** @return the data that decides whether the account may work, if the account exists */
+    Optional<AccessState> findAccessState(UUID id);
+
     /**
      * Inserts or updates the account.
      *

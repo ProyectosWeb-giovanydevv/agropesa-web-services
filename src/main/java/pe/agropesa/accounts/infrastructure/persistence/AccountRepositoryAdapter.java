@@ -3,6 +3,7 @@ package pe.agropesa.accounts.infrastructure.persistence;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
+import pe.agropesa.accounts.domain.AccessState;
 import pe.agropesa.accounts.domain.Account;
 import pe.agropesa.accounts.domain.AccountRepository;
 import pe.agropesa.accounts.domain.AccountRole;
@@ -34,6 +35,12 @@ class AccountRepositoryAdapter implements AccountRepository {
     }
 
     @Override
+    public Optional<AccessState> findAccessState(UUID id) {
+        return accounts.findAccessRow(id).map(row -> new AccessState(roleOf(row.getRole()), isActive(row.getActive()),
+                CompanyRepositoryAdapter.statusOf(row.getStatus()), row.getStatusReason()));
+    }
+
+    @Override
     public Account save(Account account) {
         AccountJpa row = accounts.findById(account.id()).orElseGet(AccountJpa::new);
         row.id = account.id();
@@ -54,7 +61,14 @@ class AccountRepositoryAdapter implements AccountRepository {
     private static Account toDomain(AccountJpa row) {
         return Account.restore(row.id, row.companyId, row.name, new Email(row.email), row.passwordHash,
                 row.googleSubject, row.createdAt, row.lastLoginAt,
-                row.role == null ? AccountRole.ADMIN : row.role, !Boolean.FALSE.equals(row.active),
-                Boolean.TRUE.equals(row.mustChangePassword));
+                roleOf(row.role), isActive(row.active), Boolean.TRUE.equals(row.mustChangePassword));
+    }
+
+    private static AccountRole roleOf(AccountRole stored) {
+        return stored == null ? AccountRole.ADMIN : stored;
+    }
+
+    private static boolean isActive(Boolean stored) {
+        return !Boolean.FALSE.equals(stored);
     }
 }

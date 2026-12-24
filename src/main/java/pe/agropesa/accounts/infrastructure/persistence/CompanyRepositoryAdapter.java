@@ -50,7 +50,12 @@ class CompanyRepositoryAdapter implements CompanyRepository {
 
     private static Company toDomain(CompanyJpa row) {
         return Company.restore(row.id, row.name, row.ruc == null ? null : new Ruc(row.ruc), row.phone, row.address,
-                row.profileComplete, row.createdAt, row.status == null ? CompanyStatus.ACTIVE : row.status,
+                row.profileComplete, row.createdAt, statusOf(row.status),
                 row.statusReason, row.statusChangedAt, row.approvedAt);
+    }
+
+    /** Companies created before the status existed have {@code null} and are active. */
+    static CompanyStatus statusOf(CompanyStatus stored) {
+        return stored == null ? CompanyStatus.ACTIVE : stored;
     }
 }
