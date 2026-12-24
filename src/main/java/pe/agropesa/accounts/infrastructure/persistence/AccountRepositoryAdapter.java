@@ -1,5 +1,6 @@
 package pe.agropesa.accounts.infrastructure.persistence;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -45,6 +46,17 @@ class AccountRepositoryAdapter implements AccountRepository {
     public Optional<AccessState> findAccessState(UUID id) {
         return accounts.findAccessRow(id).map(row -> new AccessState(roleOf(row.getRole()), isActive(row.getActive()),
                 Boolean.TRUE.equals(row.getMustChangePassword()), CompanyRepositoryAdapter.statusOf(row.getStatus()), row.getStatusReason()));
+    }
+
+    @Override
+    public List<Account> findByCompanies(Collection<UUID> companyIds) {
+        return companyIds.isEmpty() ? List.of() : accounts.findByCompanyIdInOrderByCreatedAt(companyIds).stream()
+                .map(AccountRepositoryAdapter::toDomain).toList();
+    }
+
+    @Override
+    public long countCompanyUsers() {
+        return accounts.countByCompanyIdNot(NO_COMPANY);
     }
 
     @Override

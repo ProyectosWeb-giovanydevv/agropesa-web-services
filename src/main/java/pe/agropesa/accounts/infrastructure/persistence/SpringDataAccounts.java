@@ -1,9 +1,11 @@
 package pe.agropesa.accounts.infrastructure.persistence;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import pe.agropesa.accounts.domain.AccountRole;
@@ -17,6 +19,10 @@ interface SpringDataAccounts extends JpaRepository<AccountJpa, UUID> {
     Optional<AccountJpa> findByGoogleSubject(String googleSubject);
 
     List<AccountJpa> findByRole(AccountRole role);
+
+    List<AccountJpa> findByCompanyIdInOrderByCreatedAt(Collection<UUID> companyIds);
+
+    long countByCompanyIdNot(UUID companyId);
 
     @Query("""
             select a.role as role, a.active as active, a.mustChangePassword as mustChangePassword,
@@ -40,7 +46,7 @@ interface SpringDataAccounts extends JpaRepository<AccountJpa, UUID> {
 }
 
 /** Spring Data repository of {@link CompanyJpa}. */
-interface SpringDataCompanies extends JpaRepository<CompanyJpa, UUID> {
+interface SpringDataCompanies extends JpaRepository<CompanyJpa, UUID>, JpaSpecificationExecutor<CompanyJpa> {
 
     boolean existsByRucAndIdNot(String ruc, UUID id);
 
