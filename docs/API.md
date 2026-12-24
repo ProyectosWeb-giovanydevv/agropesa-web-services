@@ -1,4 +1,4 @@
-# API contract · AgroPesa v1.0.0
+# API contract · AgroPesa v1.0.1
 
 Reference for the frontend (Angular). The complete, always up-to-date specification is available in **Swagger UI**
 (`http://localhost:8080/swagger-ui.html`) and in [`openapi.json`](openapi.json), which can be used to generate TypeScript

@@ -23,7 +23,7 @@ workspace "AgroPesa" "Purchases, sales and shrinkage system for a passion fruit 
 
         agropesa = softwareSystem "AgroPesa" "Records purchases weighing by weighing, sales, factory sales with shrinkage, prices and reports." {
 
-            spa = container "Web application" "Administrator interface: dashboard, purchases, sales, factory, prices and reports." "Angular, TypeScript, Nginx" "Browser"
+            spa = container "Web application" "Administrator interface: dashboard, purchases, sales, factory, prices and reports." "Angular, TypeScript" "Browser"
 
             api = container "AgroPesa API" "REST API. Modular monolith with one module per bounded context." "Java 25, Spring Boot 4" {
                 group "Core" {
@@ -85,17 +85,21 @@ workspace "AgroPesa" "Purchases, sales and shrinkage system for a passion fruit 
         ghcr -> agropesa.api "Builds, tests and publishes the image"
 
         production = deploymentEnvironment "Production" {
-            deploymentNode "VPS" "Small Linux server (2 GB RAM)" "Ubuntu, Docker Engine" {
-                deploymentNode "Proxy" "" "Caddy or Nginx with HTTPS (Let's Encrypt)" {
-                    spaInstance = containerInstance agropesa.spa
-                }
-                deploymentNode "Backend container" "" "Docker, eclipse-temurin:25-jre" {
+            pages = deploymentNode "Cloudflare Pages" "Static hosting of the frontend, outside the VM" "Cloudflare" {
+                spaInstance = containerInstance agropesa.spa
+            }
+            vm = deploymentNode "Google Cloud VM" "Small Linux server (2 GB RAM)" "Ubuntu, Docker Engine" {
+                proxy = infrastructureNode "Caddy" "Only public entry point of the VM. HTTPS (Let's Encrypt) and reverse proxy to the API." "Docker, caddy:2-alpine"
+                backup = infrastructureNode "Backup" "Daily database dump." "Docker, postgres:17-alpine"
+                backend = deploymentNode "Backend container" "" "Docker, eclipse-temurin:25-jre" {
                     apiInstance = containerInstance agropesa.api
                 }
-                deploymentNode "Database container" "" "Docker, postgres:17-alpine, postgres-data volume" {
+                database = deploymentNode "Database container" "" "Docker, postgres:17-alpine, postgres-data volume" {
                     dbInstance = containerInstance agropesa.db
                 }
             }
+            production.vm.proxy -> production.vm.backend.apiInstance "Forwards every request" "HTTP"
+            production.vm.backup -> production.vm.database.dbInstance "Dumps the database" "pg_dump"
         }
     }
 
@@ -116,7 +120,7 @@ workspace "AgroPesa" "Purchases, sales and shrinkage system for a passion fruit 
             autoLayout tb
         }
 
-        deployment agropesa production "Deployment" "Recommended deployment with Docker Compose on a VPS." {
+        deployment agropesa production "Deployment" "Frontend on Cloudflare Pages; API, database, Caddy and backups with Docker Compose on one VM." {
             include *
             autoLayout lr
         }
